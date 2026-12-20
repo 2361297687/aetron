@@ -1,3 +1,4 @@
+import { punchPose } from './punch.js'
 import { MathUtils } from 'three'
 import { PI, TAU, cos, sin, group } from '../art.js'
 import { makeBody, legSegment } from './player-model.js'
@@ -73,21 +74,24 @@ export function hero(scene) {
     const sprint = run * amount
     const twist = cos(w + 0.44 * run)
     // Wind up, drive the leading shoulder forward and retract the fist.
-    const wind = fight?.windup ? 1 - fight.windup / 0.21 : 0
-    const punch = fight ? ease((fight.cooldown - 0.28) / 0.3) : 0
+    const { load: wind, drive: punch } = punchPose(fight)
     const flinch = fight ? sin((PI * fight.hit) / 0.35) : 0
-    const fallen = fight && !fight.hp ? 1 : 0
     const hand = fight?.hand ?? 1
-    hips.position.set(-1.11 * sway, height - 2 * wind - 9 * fallen, 10 * punch - 4 * flinch)
+    hips.position.set(
+      -1.11 * sway,
+      height - 3.4 * wind - 1.4 * punch,
+      10 * punch - 3 * wind - 4 * flinch,
+    )
     belt.rotation.y = -(0.093 + 0.048 * run) * twist * amount
+    belt.rotation.y += hand * (0.16 * wind - 0.24 * punch)
     chest.rotation.order = 'YXZ'
     chest.rotation.set(
       0.112 + 0.021 * amount + 0.157 * sprint,
       amount * (0.135 + 0.112 * run) * twist,
       -0.036 * sway + 0.009 * breath,
     )
-    chest.rotation.x += 0.23 * punch - 0.26 * flinch + 0.58 * fallen
-    chest.rotation.y += hand * (0.32 * wind - 0.49 * punch)
+    chest.rotation.x += 0.21 * punch - 0.09 * wind - 0.23 * flinch
+    chest.rotation.y += hand * (0.46 * wind - 0.61 * punch)
     chest.scale.y = 1 + breath * 0.016 * (1 - amount)
     // Keep the jaw close to the neck as the torso leans into a stride.
     head.position.set(0, 41.68, -4.1 - 0.58 * amount - 2.18 * sprint)
@@ -111,9 +115,9 @@ export function hero(scene) {
       if (fight) {
         const strike = s === hand ? punch : 0
         const guard = s === hand ? wind : 0.58 * (wind + punch)
-        shoulder.rotation.x -= 1.81 * strike + 0.4 * guard + 0.38 * flinch
+        shoulder.rotation.x -= 1.88 * strike + 0.25 * guard + 0.38 * flinch
         shoulder.rotation.z += s * (0.26 * guard + 0.28 * flinch)
-        elbow.rotation.x -= 1.05 * guard
+        elbow.rotation.x -= 1.36 * guard
       }
       const dest = step(u, run)
       const reachZ = mix(s * 2.65, dest.z, amount),

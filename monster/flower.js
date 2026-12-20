@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { group, bake, ball, tube, lathe, PI, TAU, sin, cos, paint } from '../art.js'
+import { group, bake, ball, shape, tube, lathe, PI, TAU, sin, cos, paint } from '../art.js'
 
 // A pear-shaped stem and an upturned, asymmetric cap leave the face visible
 // from the game's elevated camera. The yellow patches follow the curved skin.
@@ -27,10 +27,11 @@ export function flowerModel() {
     },
     40,
   )
+  // Round black bead eyes on the slope of the face. Small props normally
+  // use faceted geometry, but the eye outline must stay circular up close.
+  const bead = new T.SphereGeometry(1, 24, 16)
   for (const s of [-1, 1]) {
-    ball(base, 0x29170e, s * 0.224, 0.816, 0.355, 0.081, 0.084, 0.078)
-    ball(base, 0xfffee1, s * 0.224 - 0.013, 0.852, 0.423, 0.021)
-    ball(base, 0xffab82, s * 0.331, 0.73, 0.331, 0.066, 0.025, 0.027).rotation.y = s * 0.62
+    shape(base, bead, 0x100c0b, s * 0.255, 0.827, 0.348, 0.077, 0.077, 0.077)
     tube(
       base,
       0x311817,
@@ -155,9 +156,9 @@ export function flowerView(parent, model, monster, index) {
     body.scale.setScalar(size * (1 - breath * 0.57 + 0.08 * recoil))
     body.scale.y = size * (1 + breath - 0.22 * recoil)
     body.rotation.y = idle ? rest + 0.086 * sin(t * 1.9 + index) : m.yaw
-    body.rotation.x = 0.39 * attack - 0.23 * recoil
+    body.rotation.x = 0.12 * attack - 0.2 * recoil
     body.rotation.z = 0.042 * sin(t * 3.57 + index * 1.9)
-    const offset = attack * 0.37 - recoil * 0.13
+    const offset = attack * 0.065 - recoil * 0.13
     body.position.set(
       sin(body.rotation.y) * offset,
       0.035 + 0.19 * bounce + 0.15 * recoil,

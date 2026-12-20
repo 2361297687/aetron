@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { encounter, maxHealth, punchDamage, collisionDamage } from './combat.js'
+import { encounter, maxHealth, punchDamage } from './combat.js'
 import { flowerModel, flowerView } from './flower.js'
 
 // Each hillside has one simulation. The HTML labels share the same projected
@@ -8,8 +8,6 @@ export function hunt(area, hero) {
   const battle = encounter(area, hero)
   const model = flowerModel()
   const hud = document.getElementById('hunt')
-  const health = document.getElementById('health')
-  const recovery = document.getElementById('recovery')
   const point = new T.Vector3()
   function place(node, x, y, z) {
     point.set(x, y, z).project(camera)
@@ -23,8 +21,6 @@ export function hunt(area, hero) {
     hud.append(node)
     return node
   }
-  const hurt = number()
-  hurt.textContent = '−' + collisionDamage
   const views = battle.monsters.map((m, index) => {
     const view = flowerView(area.root, model, m, index)
     const label = document.createElement('button')
@@ -80,19 +76,8 @@ export function hunt(area, hero) {
     }
     for (const view of views) view.animate(t, battle.target === view.m, area.height)
   }
-  let lastHp
   function updateHud(cam) {
     camera = cam
-    if (lastHp !== battle.hp) {
-      lastHp = battle.hp
-      health.style.setProperty('--hp', (battle.hp / maxHealth) * 100 + '%')
-      health.querySelector('b').textContent = battle.hp + ' / ' + maxHealth
-      recovery.hidden = !!battle.hp
-    }
-    hurt.hidden = !battle.hit || !battle.hp
-    if (!hurt.hidden) {
-      place(hurt, hero.x, hero.y + 2.35 + (0.35 - battle.hit) * 1.7, hero.z)
-    }
     for (const { root, label, impact, m } of views) {
       const { x, y, z } = root.position
       place(label, x, y, z)

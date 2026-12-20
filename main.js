@@ -141,14 +141,11 @@ const fighter = {
   },
 }
 function go(x, z) {
-  if (area.hunt) {
-    if (!area.hunt.battle.hp) return
-    area.hunt.battle.cancel()
-  }
+  area.hunt?.battle.cancel()
   walk(x, z)
 }
 function walk(x, z) {
-  path = area.route(pos, x, z)
+  path = area.hunt ? area.hunt.battle.pathTo(x, z) : area.route(pos, x, z)
   if (path.length) {
     tip.style.opacity = 0
     align(goal, path.at(-1).x, path.at(-1).z, 0.075)
@@ -180,17 +177,26 @@ function travel(distance) {
       dz = dest.z - pos.z,
       d = Math.hypot(dx, dz)
     player.root.rotation.y = Math.atan2(dx, dz)
-    if (d <= step) {
+    const requested = Math.min(d, step)
+    const allowed = area.hunt?.battle.playerStep(dest, requested) ?? requested
+    if (d <= allowed) {
       pos.set(dest.x, 0, dest.z)
       path.shift()
-      step -= d
     } else {
-      pos.x += (dx * step) / d
-      pos.z += (dz * step) / d
-      step = 0
+      pos.x += (dx * allowed) / d
+      pos.z += (dz * allowed) / d
     }
+    step -= allowed
     if (touchesGate(area.gate, x, z, pos.x, pos.z)) {
       transfer()
+      break
+    }
+    if (allowed < requested) {
+      // A moving mushroom crossed the planned route. Stop at contact before
+      // finding a new way around it, or stay here to strike the target.
+      const end = path.at(-1)
+      if (area.hunt.battle.target && Math.hypot(end.x - pos.x, end.z - pos.z) < 1.5) fighter.stop()
+      else walk(end.x, end.z)
       break
     }
   }
