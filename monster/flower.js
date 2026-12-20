@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { group, bake, ball, shape, tube, lathe, PI, TAU, sin, cos, paint } from '../art.js'
+import { hasCorpse } from './combat.js'
+import { group, bake, ball, shape, tube, lathe, PI, TAU, sin, cos } from '../art.js'
 
 // A pear-shaped stem and an upturned, asymmetric cap leave the face visible
 // from the game's elevated camera. The yellow patches follow the curved skin.
@@ -27,26 +28,6 @@ export function flowerModel() {
     },
     40,
   )
-  // Round black bead eyes on the slope of the face. Small props normally
-  // use faceted geometry, but the eye outline must stay circular up close.
-  const bead = new T.SphereGeometry(1, 24, 16)
-  for (const s of [-1, 1]) {
-    shape(base, bead, 0x100c0b, s * 0.255, 0.827, 0.348, 0.077, 0.077, 0.077)
-    tube(
-      base,
-      0x311817,
-      [
-        [0, 0.766, 0.461],
-        [0.043 * s, 0.728, 0.484],
-        [0.089 * s, 0.741, 0.47],
-        [0.11 * s, 0.772, 0.45],
-      ],
-      0.019,
-      0,
-      8,
-    )
-  }
-
   const hat = group(base, 0, 1.055, -0.137)
   hat.rotation.set(-0.35, 0.05, -0.073)
   const profile = [
@@ -100,15 +81,98 @@ export function flowerModel() {
   }
   const model = bake(base, null, false)
   model.children[0].receiveShadow = false
-  return model
+  return { model, faces: flowerFaces() }
 }
 
-export function flowerView(parent, model, monster, index) {
+// The faces share the same curved stem. Only the expression mesh changes.
+function flowerFaces() {
+  const smile = group(),
+    hurt = group(),
+    asleep = group()
+  // Round black bead eyes on the slope of the face. Small props normally
+  // use faceted geometry, but the eye outline must stay circular up close.
+  const bead = new T.SphereGeometry(1, 24, 16)
+  for (const s of [-1, 1]) {
+    shape(smile, bead, 0x100c0b, s * 0.255, 0.827, 0.348, 0.077, 0.077, 0.077)
+    tube(
+      smile,
+      0x311817,
+      [
+        [0, 0.766, 0.461],
+        [0.043 * s, 0.728, 0.484],
+        [0.089 * s, 0.741, 0.47],
+        [0.11 * s, 0.772, 0.45],
+      ],
+      0.019,
+      0,
+      8,
+    )
+  }
+
+  const ink = 0x221312
+  // Follow the stem profile and its slight backward lean.
+  function line(face, points, width) {
+    const curve = points.map(([x, y]) => {
+      const r = 0.48 + (0.83 - y) * (y < 0.83 ? 0.606 : 0.19)
+      return [x, y, Math.sqrt(r * r - x * x) - 0.1 * y + 0.013]
+    })
+    tube(face, ink, curve, width, 0, 10)
+  }
+  for (const s of [-1, 1]) {
+    // Squeeze both eyes tightly shut on impact, then relax the lids on defeat.
+    for (const d of [-1, 1]) {
+      line(
+        hurt,
+        [
+          [s * 0.17, 0.818],
+          [s * 0.243, 0.818 + d * 0.034],
+          [s * 0.321, 0.818 + d * 0.063],
+        ],
+        0.028,
+      )
+    }
+    line(
+      asleep,
+      [
+        [s * 0.16, 0.82],
+        [s * 0.24, 0.79],
+        [s * 0.321, 0.817],
+      ],
+      0.023,
+    )
+  }
+  line(
+    hurt,
+    [
+      [-0.105, 0.704],
+      [-0.045, 0.746],
+      [0, 0.736],
+      [0.045, 0.746],
+      [0.105, 0.704],
+    ],
+    0.022,
+  )
+  line(
+    asleep,
+    [
+      [-0.062, 0.72],
+      [0, 0.735],
+      [0.062, 0.72],
+    ],
+    0.017,
+  )
+  return [smile, hurt, asleep].map((face) => bake(face, null, false).children[0].geometry)
+}
+
+export function flowerView(parent, { model, faces }, monster, index) {
   const root = group(parent)
   const body = model.clone()
-  root.add(body)
-  const flash = paint.clone()
-  flash.emissive.setHex(0xff6333)
+  const support = group(root)
+  support.add(body)
+  body.rotation.order = 'YXZ'
+  const [smile, hurt, asleep] = faces
+  const face = new T.Mesh(smile, body.children[0].material)
+  body.add(face)
   const shadow = new T.Mesh(
     new T.CircleGeometry(0.61, 32),
     new T.MeshBasicMaterial({
@@ -133,25 +197,12 @@ export function flowerView(parent, model, monster, index) {
   footing.add(shadow, ring)
   const up = new T.Vector3(0, 1, 0),
     normal = new T.Vector3()
-  const stars = group(root, 0, 1.79, 0)
-  const glint = new T.OctahedronGeometry(1)
-  const gleam = new T.MeshBasicMaterial({ color: 0xffdc38 })
-  for (let j = 0; j < 3; j++) {
-    const a = (j * TAU) / 3
-    const sparkle = group(stars, 0.62 * sin(a), 0.12 * sin(2 * a), 0.62 * cos(a))
-    for (let i = 0; i < 2; i++) {
-      const point = new T.Mesh(glint, gleam)
-      point.scale.set(0.055, 0.16, 0.055)
-      point.rotation.z = (i * PI) / 2
-      sparkle.add(point)
-    }
-  }
   const rest = PI / 4 + sin(index * 2.1 - 0.61) * 0.39
   let lastTime = 0
   function animate(t, selected, height) {
     const m = monster
     const { x, z, hit, state } = m
-    root.visible = !!m.hp || hit > 0
+    root.visible = !!m.hp || hasCorpse(m)
     if (!root.visible) return
     const h = height(x, z)
     root.position.set(x, h, z)
@@ -159,14 +210,29 @@ export function flowerView(parent, model, monster, index) {
       .set(height(x - 0.2, z) - height(x + 0.2, z), 0.4, height(x, z - 0.2) - height(x, z + 0.2))
       .normalize()
     footing.quaternion.setFromUnitVectors(up, normal)
-    ring.visible = selected
+    ring.visible = selected && !!m.hp
+    if (!m.hp) {
+      // Tip away from the attacker onto the slope, then settle motionless.
+      const fall = T.MathUtils.smoothstep(m.deadAge, 0, 0.36)
+      const settle = T.MathUtils.smoothstep(m.deadAge, 0.29, 0.46)
+      const arc = sin(PI * fall)
+      support.quaternion.copy(footing.quaternion)
+      support.scale.y = 1 - 0.26 * settle
+      body.scale.setScalar(1.04)
+      body.rotation.set(-1.23 * fall, m.yaw, 0.15 * fall)
+      const offset = 0.49 * fall
+      body.position.set(sin(m.yaw) * offset, 0.035 + 0.54 * fall + 0.19 * arc, cos(m.yaw) * offset)
+      shadow.scale.set(1 + 0.39 * fall, 1 + 0.24 * fall, 1)
+      face.geometry = m.deadAge < 0.2 ? hurt : asleep
+      return
+    }
+    support.quaternion.identity()
+    support.scale.y = 1
     ring.scale.setScalar(1 + 0.046 * sin(6 * t))
     const idle = state === 'idle'
     const roaming = idle && m.waypoint
     const stunned = m.stun > 0
-    stars.visible = stunned
-    stars.rotation.y = t * 7.5
-    stars.scale.setScalar(Math.min(1, m.stun * 12))
+    face.geometry = stunned ? hurt : smile
     const attack = !stunned && state === 'aggro' ? Math.max(0, (m.cooldown - 1.09) / 0.29) : 0
     const bounce = stunned
       ? 0
@@ -183,7 +249,7 @@ export function flowerView(parent, model, monster, index) {
     // Compress on impact, hold the tilt while stunned, then spring back.
     const recoil = stunned ? Math.min(1, (0.39 - hit) * 19, m.stun * 14) : 0
     const shake = recoil * 0.055 * sin((0.36 - hit) * 95)
-    const size = 1.04 * (m.hp ? 1 : Math.min(1, hit * 4))
+    const size = 1.04
     body.scale.setScalar(size * (1 - breath * 0.57 + 0.08 * recoil))
     body.scale.y = size * (1 + breath - 0.22 * recoil)
     // Take the shortest turn into and out of a stroll. Face a hit immediately.
@@ -204,7 +270,6 @@ export function flowerView(parent, model, monster, index) {
       0.035 + 0.19 * bounce + 0.15 * recoil,
       cos(body.rotation.y) * offset,
     )
-    body.children[0].material = hit > 0.23 ? flash : paint
     shadow.scale.setScalar(size * (1 - bounce * 0.16))
   }
   return { root, body, animate }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { weapons, slashPose } from '../character/weapons.js'
 import { roamRadius } from './roam.js'
 import { hillGate, gateRadius } from '../map/gates.js'
-import { encounter, homes } from './combat.js'
+import { encounter, hasCorpse, homes } from './combat.js'
 import { contact, availableStep } from './contact.js'
 import { punchPose, windupTime, recoveryTime } from '../character/punch.js'
 import { navigation } from '../map/navigation.js'
@@ -162,6 +162,31 @@ test('a click beyond a live monster routes around it, but attacking approaches c
   fight.select(m)
   assert.deepEqual(fight.pathTo(m.x, m.z), [{ x: 1.5, z: 0 }])
   assert.ok(Math.abs(fight.playerStep(m, 6) - (5 - m.x - contact)) < 1e-8)
+})
+
+test('a corpse is passable immediately, vanishes at five seconds and respawns at ten', () => {
+  const { fight, m, tick } = setup()
+  fight.select(m)
+  for (let i = 0; i < 60 && m.hp; i++) tick(1)
+  assert.equal(m.state, 'dead')
+  assert.equal(m.deadAge, 0)
+  assert.equal(hasCorpse(m), true)
+  fight.select(m)
+  assert.equal(fight.target, null)
+  assert.deepEqual(fight.pathTo(4, 0), [{ x: 4, z: 0 }])
+  assert.equal(fight.playerStep({ x: 4, z: 0 }, 4), 4)
+  tick(99)
+  assert.equal(hasCorpse(m), true)
+  tick(1)
+  assert.equal(hasCorpse(m), false)
+  assert.equal(m.state, 'dead')
+  tick(99)
+  assert.equal(m.hp, 0)
+  tick(1)
+  assert.equal(m.state, 'idle')
+  assert.equal(m.deadAge, 0)
+  assert.equal(hasCorpse(m), false)
+  assert.ok(fight.playerStep({ x: 4, z: 0 }, 4) < 4)
 })
 
 test('defeated monsters are passable and wait until their spawn point is unoccupied', () => {

@@ -5,6 +5,9 @@ import { toWorld } from '../map/hill-layout.js'
 
 export const maxHealth = 100
 const bite = 1.45
+const corpseLifetime = 5
+const respawnDelay = 10
+export const hasCorpse = (m) => m.state === 'dead' && m.deadAge < corpseLifetime - 1e-9
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const facing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z)
 
@@ -34,7 +37,7 @@ function restore(m) {
     hit: 0,
     cooldown: 0,
     repath: 0,
-    respawn: 0,
+    deadAge: 0,
     wait: 0.65 + ((m.index * 1.37 + 0.92) % 2.5),
     waypoint: null,
     speed: 0.72 + 0.085 * (m.index % 5),
@@ -152,8 +155,8 @@ export function encounter(area, hero, spawns = homes, random = Math.random) {
       m.hit = Math.max(0, m.hit - dt)
       m.cooldown = Math.max(0, m.cooldown - dt)
       if (m.state === 'dead') {
-        m.respawn -= dt
-        if (m.respawn <= 0 && distance(hero, m.home) >= contact) restore(m)
+        m.deadAge += dt
+        if (m.deadAge >= respawnDelay - 1e-9 && distance(hero, m.home) >= contact) restore(m)
       } else if (m.stun > 0) {
         m.stun = Math.max(0, m.stun - dt)
       } else if (m.state === 'idle') {
@@ -209,7 +212,6 @@ export function encounter(area, hero, spawns = homes, random = Math.random) {
     target.hit = 0.36
     if (!target.hp) {
       target.state = 'dead'
-      target.respawn = 10
       cancel()
     }
   }

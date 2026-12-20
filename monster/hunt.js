@@ -43,36 +43,7 @@ export function hunt(area, hero) {
     battle.select(battle.monsters[hit.object.userData.enemy])
     return true
   }
-  // A single burst follows the most recent strike, including the finishing hit.
-  const burst = new T.Group()
-  area.root.add(burst)
-  const spike = new T.OctahedronGeometry(1)
-  const gold = new T.MeshBasicMaterial({ color: 0xffaf11 })
-  const white = new T.MeshBasicMaterial({ color: 0xffffbf })
-  for (let i = 0; i < 10; i++) {
-    const spark = new T.Mesh(spike, i % 2 ? gold : white)
-    const a = (i * Math.PI) / 5 + 0.26
-    spark.position.set(Math.cos(a), Math.sin(a), 0.14 * Math.sin(3 * a))
-    spark.rotation.z = a
-    burst.add(spark)
-  }
   function animate(t) {
-    const struck = battle.monsters.find((m) => m.hit > 0.1)
-    burst.visible = !!struck
-    if (struck) {
-      const f = (0.36 - struck.hit) / 0.26
-      const yaw = Math.atan2(hero.x - struck.x, hero.z - struck.z)
-      burst.position.set(
-        struck.x + 0.24 + 0.64 * Math.sin(yaw),
-        area.height(struck.x, struck.z) + 1.16,
-        struck.z + 0.24 + 0.64 * Math.cos(yaw),
-      )
-      burst.rotation.set(-Math.PI / 6, Math.PI / 4, f * 0.26, 'YXZ')
-      for (const [i, spark] of burst.children.entries()) {
-        spark.position.setLength(0.17 + f * (i % 2 ? 0.65 : 0.85))
-        spark.scale.set((1 - f) * 0.31, (1 - f) * 0.07, 0.04)
-      }
-    }
     for (const view of views) view.animate(t, battle.target === view.m, area.height)
   }
   function updateHud(cam) {
