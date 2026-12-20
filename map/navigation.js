@@ -1,22 +1,24 @@
-import { waterAt } from './terrain.js'
+import { bounds, clearOfRiver } from './layout.js'
 // Quarter-unit clearance grid. Find the nearest reachable cell even for
 // clicks on roofs, water or the far side of a closed fence.
 export function navigation(blocks) {
-  const w = 157,
-    h = 129,
+  const { west, east, north, south } = bounds
+  const w = (east - west) * 4 + 1,
+    h = (south - north) * 4 + 1,
     n = w * h,
     grid = new Uint8Array(n)
-  const px = (i) => (i % w) / 4 - 16,
-    pz = (i) => ((i / w) | 0) / 4 - 16
-  const index = (x, z) => Math.round((x + 16) * 4) + Math.round((z + 16) * 4) * w
-  for (let i = 0; i < n; i++) {
-    const x = px(i),
-      z = pz(i)
-    grid[i] =
-      !waterAt(x, z) &&
-      !(x > 8.18 && x < 14.16 && Math.abs(z) > 1.08 && Math.abs(z) < 1.89) &&
-      !(x > 8.5 && x < 14 && Math.abs(z) > 1.08) &&
-      !blocks.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < (b.rad + 0.32) ** 2)
+  const px = (i) => (i % w) / 4 + west,
+    pz = (i) => ((i / w) | 0) / 4 + north
+  const index = (x, z) => Math.round((x - west) * 4) + Math.round((z - north) * 4) * w
+  for (let i = 0; i < n; i++) grid[i] = clearOfRiver(px(i), pz(i))
+  // Rasterize each obstacle locally instead of scanning every prop for each cell.
+  for (const { x, z, rad } of blocks) {
+    const clearance = rad + 0.32
+    const x0 = Math.max(west, Math.ceil((x - clearance) * 4) / 4)
+    const z0 = Math.max(north, Math.ceil((z - clearance) * 4) / 4)
+    for (let u = x0; u <= Math.min(east, x + clearance); u += 0.25)
+      for (let v = z0; v <= Math.min(south, z + clearance); v += 0.25)
+        if ((u - x) ** 2 + (v - z) ** 2 < clearance ** 2) grid[index(u, v)] = 0
   }
   function clear(x, z, u, v) {
     const steps = Math.ceil(Math.hypot(u - x, v - z) * 12)
@@ -25,21 +27,24 @@ export function navigation(blocks) {
     return true
   }
   return function route(from, x, z) {
+    x = Math.max(west, Math.min(east, x))
+    z = Math.max(north, Math.min(south, z))
     const start = index(from.x, from.z),
       parent = new Int32Array(n).fill(-1),
       cost = new Float32Array(n).fill(Infinity),
       closed = new Uint8Array(n)
-    let goal = start,
+    let goal = index(x, z),
       best = Infinity
     const score = (i) => Math.hypot(px(i) - x, pz(i) - z)
-    for (let i = 0; i < n; i++)
-      if (grid[i]) {
-        const d = score(i)
-        if (d < best) {
-          best = d
-          goal = i
+    if (!grid[goal])
+      for (let i = 0; i < n; i++)
+        if (grid[i]) {
+          const d = score(i)
+          if (d < best) {
+            best = d
+            goal = i
+          }
         }
-      }
     const pending = [start],
       rank = new Float32Array(n)
     cost[start] = 0
@@ -57,7 +62,10 @@ export function navigation(blocks) {
         bestDist = d
         near = a
       }
-      if (a === goal) break
+      if (a === goal) {
+        near = a
+        break
+      }
       for (const dx of [-1, 0, 1])
         for (const dz of [-1, 0, 1]) {
           const b = a + dx + dz * w

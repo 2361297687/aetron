@@ -1,8 +1,16 @@
+import { bounds, leftBank, rightBank, crossings, lanes, laneX, laneZ } from './map/layout.js'
+
 export function controls({ houses, props }, player, go) {
   const $ = (id) => document.getElementById(id),
     map = $('map'),
     dialog = document.querySelector('dialog'),
     ctx = map.getContext('2d')
+  const { west, east, north, south } = bounds
+  const unit = (map.width - 72) / (east - west)
+  const ox = map.width / 2 - (unit * (west + east)) / 2,
+    oz = map.height / 2 - (unit * (north + south)) / 2
+  const within = (x, z) => x >= west && x <= east && z >= north && z <= south
+  const lots = houses.filter(({ x, z }) => within(x, z))
   function drawMap() {
     const c = ctx
     const circle = (x, z, r, col) => {
@@ -13,61 +21,67 @@ export function controls({ houses, props }, player, go) {
     }
     c.setTransform(1, 0, 0, 1, 0, 0)
     c.fillStyle = '#f7dc9e'
-    c.fillRect(0, 0, 1080, 900)
-    c.translate(540, 450)
-    c.scale(25, 25)
-    c.translate(-3.5, 0)
+    c.fillRect(0, 0, map.width, map.height)
+    c.save()
+    c.translate(ox, oz)
+    c.scale(unit, unit)
+    c.beginPath()
+    c.roundRect(west, north, east - west, south - north, 0.66)
+    c.clip()
     c.fillStyle = '#9bca49'
-    c.fillRect(-16.5, -16.5, 40, 33)
-    for (let i = 0; i < 320; i++) {
-      const x = Math.sin(151.4 * i) * 19 + 3.5,
-        z = Math.cos(35 * i) * 15.6
-      circle(x, z, 0.51, '#d3e65555')
+    c.fill()
+    for (let i = 0; i < 900; i++) {
+      const x = (Math.sin(151.4 * i) * (east - west)) / 2 + (east + west) / 2,
+        z = (Math.cos(35 * i) * (south - north)) / 2 + (north + south) / 2
+      circle(x, z, 0.57, '#d3e65555')
     }
-    c.fillStyle = '#ffde8a'
-    for (let x of [0, 18]) c.fillRect(x - 1.4, -16.5, 2.8, 33)
-    c.fillRect(-16.5, -1.35, 40, 2.7)
+    c.lineWidth = 2.97
+    c.strokeStyle = '#ffde8a'
+    for (const x of lanes) {
+      c.beginPath()
+      for (let z = north; z <= south; z++) c.lineTo(laneX(x, z), z)
+      c.stroke()
+    }
+    for (const z of crossings) {
+      c.beginPath()
+      for (let x = west; x <= east; x++) c.lineTo(x, laneZ(x, z))
+      c.stroke()
+    }
     c.fillStyle = '#38baf0'
-    c.fillRect(8.9, -16.5, 4.6, 33)
-    c.fillStyle = '#a76535'
-    c.fillRect(8.41, -1.42, 5.6, 2.84)
-    for (let j = 0; j < 11; j++) {
+    c.fillRect(leftBank, north, rightBank - leftBank, south - north)
+    for (const z of crossings) {
+      c.fillStyle = '#a76535'
+      c.fillRect(leftBank - 0.5, z - 1.42, rightBank - leftBank + 1, 2.84)
       c.fillStyle = '#e6aa61'
-      c.fillRect(8.51 + j * 0.5, -1.2, 0.39, 2.4)
+      for (let j = 0; j < 11; j++) c.fillRect(leftBank - 0.4 + j * 0.5, z - 1.2, 0.39, 2.4)
     }
     for (const { x, z, height, rad } of props) {
       if (height < 3 || rad > 1) continue
-      circle(x, z, 1.22, '#43782c')
-      circle(x, z - 0.24, 1.08, '#74ab28')
-      circle(x - 0.31, z - 0.57, 0.51, '#a1d640')
+      circle(x, z, 0.98, '#43782c')
+      circle(x, z - 0.24, 0.86, '#74ab28')
+      circle(x - 0.29, z - 0.57, 0.43, '#a1d640')
     }
-    for (const { x, z, type } of houses) {
-      circle(x, z + 0.24, 2.32, '#78391b')
-      circle(x, z, 2.2, type === 1 ? '#ffca21' : '#f96213')
-      circle(x - 0.6, z - 0.85, 0.64, '#fff0a0')
-      circle(x + 0.99, z - 0.48, 0.39, '#fff0a0')
+    for (const { x, z, type, label } of lots) {
+      const radius = label ? 2.29 : 1.61
+      circle(x, z + 0.22, radius + 0.12, '#78391b')
+      circle(x, z, radius, ['#ff7815', '#ffca21', '#e84024', '#c2be0f'][type])
+      circle(x - 0.29 * radius, z - 0.36 * radius, 0.29 * radius, '#fff0a0')
+      circle(x + 0.45 * radius, z - 0.2 * radius, 0.17 * radius, '#fff0a0')
     }
-    c.setTransform(1, 0, 0, 1, 0, 0)
-    c.font = 'bold 28px sans-serif'
+    c.restore()
+    c.font = 'bold 29px sans-serif'
     c.lineWidth = 7
     c.textAlign = 'center'
     c.strokeStyle = '#663b21'
     c.fillStyle = '#fff5cb'
     c.lineJoin = 'round'
-    for (const [x, z, label] of [
-      [-9, -9, '风车牧场'],
-      [-6, 2.6, '黄菇小屋'],
-      [2.6, -6, '橙菇小屋'],
-      [11.2, 0, '木桥'],
-      [18.6, -8.7, '河畔风车'],
-      [-10.7, 10.9, '林间小屋'],
-      [18.2, 9.2, '红菇小屋'],
-    ]) {
-      c.strokeText(label, 452.5 + x * 25, 465 + z * 25)
-      c.fillText(label, 452.5 + x * 25, 465 + z * 25)
+    for (const { x, z, label } of lots) {
+      if (!label) continue
+      c.strokeText(label, ox + x * unit, oz + z * unit + 12)
+      c.fillText(label, ox + x * unit, oz + z * unit + 12)
     }
-    const u = 452.5 + player.x * 25,
-      v = 450 + player.z * 25
+    const u = ox + player.x * unit,
+      v = oz + player.z * unit
     circle(u, v, 23, '#4a2655')
     circle(u, v, 19, '#fffcec')
     circle(u, v, 14, '#8a4adf')
@@ -83,10 +97,11 @@ export function controls({ houses, props }, player, go) {
   map.onclick = (e) => {
     const rect = map.getBoundingClientRect()
     dialog.close()
-    go(
-      ((e.clientX - rect.left) / rect.width) * 43.2 - 18.1,
-      ((e.clientY - rect.top) / rect.height) * 36 - 18,
-    )
+    const x = (((e.clientX - rect.left) * map.width) / rect.width - ox) / unit
+    const z = (((e.clientY - rect.top) * map.height) / rect.height - oz) / unit
+    const house = lots.find((h) => Math.hypot(h.x - x, h.z - z) < 2.2)
+    if (house) go(...house.door)
+    else go(x, z)
   }
   const full = $('full')
   if (!document.fullscreenEnabled) full.hidden = true

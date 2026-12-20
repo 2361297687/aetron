@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
     />
     <link rel="icon" href="data:," />
-    <title>蘑菇村 · Mushroom Village</title>
+    <title>射手村 · Archer Village</title>
     <style>
       * {
         box-sizing: border-box;
@@ -252,7 +252,7 @@
     </style>
   </head>
   <body>
-    <canvas id="world" aria-label="蘑菇村，点击地面移动"></canvas>
+    <canvas id="world" aria-label="射手村，点击地面移动"></canvas>
     <header class="wood">
       <svg id="badge" viewBox="0 0 90 90" stroke="#4b261a" stroke-linejoin="round" stroke-width="3">
         <defs>
@@ -283,8 +283,8 @@
         <path d="M68 56l3 8 9 2-8 4-2 8-4-8-8-2 8-4Z" fill="#fff5ab" stroke-width="2" />
       </svg>
       <div>
-        <h1>蘑菇村</h1>
-        <small>MUSHROOM VILLAGE</small>
+        <h1>射手村</h1>
+        <small>ARCHER VILLAGE</small>
       </div>
     </header>
     <nav>
@@ -319,13 +319,13 @@
       ><span>点击地面移动</span>
     </div>
     <dialog>
-      <h2>蘑菇村地图</h2>
+      <h2>射手村地图</h2>
       <button title="关闭" aria-label="关闭">
         <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5" /></svg></button
-      ><canvas width="1080" height="900" id="map"></canvas>
-      <p>点击地图，自动寻路前往</p>
+      ><canvas width="1080" height="810" id="map"></canvas>
+      <p>点击地图自动寻路 · 点房屋前往门口</p>
     </dialog>
-    <div id="loader"><p>正在进入蘑菇村…</p></div>
+    <div id="loader"><p>正在进入射手村…</p></div>
     <script>
       const emblem = document.querySelector('#badge').cloneNode(true)
       emblem.removeAttribute('id')

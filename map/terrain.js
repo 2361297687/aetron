@@ -1,22 +1,18 @@
 import * as T from 'three'
 import { r, rand, pick, TAU, PI, sin, cos, group, ball, box, rod, bake } from '../art.js'
-export const leftBank = 8.9,
-  rightBank = 13.5
-export const waterAt = (x, z) => x > leftBank && x < rightBank && Math.abs(z) > 1.35
-export const road = (x, z) =>
-  Math.min(
-    Math.abs(x - 0.19 * sin(z)),
-    Math.abs(z - 0.2 * sin(x * 0.87)),
-    Math.abs(x - 18),
-    Math.hypot(x, z) - 1.05,
-  )
-const s = 64,
+import { leftBank, rightBank, crossings, lanes, laneX, laneZ, road } from './layout.js'
+// Extend the painted landscape well beyond even the corners of the walking grid.
+const west = -60,
+  east = 68,
+  north = -56,
+  south = 56
+const s = 32,
   can = document.createElement('canvas')
-can.width = s * 48
-can.height = s * 40
+can.width = s * (east - west)
+can.height = s * (south - north)
 const c = can.getContext('2d', { willReadFrequently: true })
 c.scale(s, s)
-c.translate(20, 20)
+c.translate(-west, -north)
 function oval(x, z, a, b, color, angle = 0) {
   c.fillStyle = color
   c.beginPath()
@@ -61,7 +57,7 @@ function pebble(x, z, w, h, side = false) {
 }
 function base() {
   c.fillStyle = '#90c83b'
-  c.fillRect(-22, -22, 56, 46)
+  c.fillRect(west, north, east - west, south - north)
   // A repeating, seamless painted swatch avoids thousands of off-road strokes.
   const patch = document.createElement('canvas')
   patch.width = patch.height = s * 9
@@ -84,10 +80,11 @@ function base() {
         brush.fill()
       }
   }
-  for (let x = -20; x < 28; x += 9) for (let z = -20; z < 20; z += 9) c.drawImage(patch, x, z, 9, 9)
-  for (let i = 0; i < 85000; i++) {
-    const x = rand(-20, 28),
-      z = rand(-20, 20),
+  for (let x = west; x < east; x += 9)
+    for (let z = north; z < south; z += 9) c.drawImage(patch, x, z, 9, 9)
+  for (let i = 0; i < 580000; i++) {
+    const x = rand(west, east),
+      z = rand(north, south),
       d = road(x, z)
     if (d > 2.27) continue
     const a = rand(0.16, 0.44) * Math.min(1, (2.35 - d) * 1.25)
@@ -102,9 +99,9 @@ function base() {
           : pick(['#eab86e', '#efc67e', '#efc47b', '#f8cd87']),
       )
   }
-  for (let i = 0; i < 38500; i++) {
-    const x = rand(-20, 28),
-      z = rand(-20, 20),
+  for (let i = 0; i < 242000; i++) {
+    const x = rand(west, east),
+      z = rand(north, south),
       d = road(x, z)
     if (d < 1.92)
       oval(
@@ -116,27 +113,28 @@ function base() {
         r() * PI,
       )
   }
-  for (let i = -19; i < 27; i += 0.58) {
+  for (let i = west; i < east; i += 0.58) {
     for (const sign of [-1, 1]) {
       const v = rand(1.57, 1.8) * sign
-      if (Math.abs(i) > 2 && Math.abs(i - 18) > 2 && r() > 0.2)
-        pebble(i, v + 0.16 * sin(i * 0.87), rand(0.21, 0.32), rand(0.1, 0.17))
-      for (const axis of [0, 18])
-        if (Math.abs(i) > 2 && r() > 0.24)
-          pebble(axis + v + 0.16 * sin(i), i, rand(0.2, 0.31), rand(0.08, 0.17), true)
+      for (const z of crossings)
+        if (lanes.every((x) => Math.abs(i - x) > 2.3) && r() > 0.2)
+          pebble(i, laneZ(i, z) + v, rand(0.21, 0.32), rand(0.1, 0.17))
+      for (const x of lanes)
+        if (crossings.every((z) => Math.abs(i - z) > 2.3) && r() > 0.24)
+          pebble(laneX(x, i) + v, i, rand(0.2, 0.31), rand(0.08, 0.17), true)
     }
   }
-  for (let a = -19; a < 27; a += 0.74)
-    for (let b = -19; b < 20; b += 0.52) {
+  for (let a = west; a < east; a += 0.74)
+    for (let b = north; b < south; b += 0.52) {
       const x = a + rand(-0.09, 0.09),
         z = b + rand(-0.1, 0.1),
         d = road(x, z)
       if (d < 1.42 && r() < (Math.hypot(x, z) < 2.48 ? 0.86 : 0.4))
         pebble(x, z, rand(0.18, 0.37), rand(0.13, 0.25), false)
     }
-  for (let i = 0; i < 15000; i++) {
-    const x = rand(-20, 28),
-      z = rand(-20, 20)
+  for (let i = 0; i < 88000; i++) {
+    const x = rand(west, east),
+      z = rand(north, south)
     oval(x, z, r() * 0.027 + 0.005, 0.013, pick(['#3826042b', '#ffffd840']))
   }
 }
@@ -145,13 +143,19 @@ export function ground(scene) {
   const texture = new T.CanvasTexture(can)
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 4
+  texture.wrapS = texture.wrapT = T.MirroredRepeatWrapping
   for (const [a, b] of [
-    [-20, leftBank],
-    [rightBank, 28],
+    [-160, leftBank],
+    [rightBank, 160],
   ]) {
-    const g = new T.PlaneGeometry(b - a, 40),
+    const g = new T.PlaneGeometry(b - a, 320),
       uv = g.attributes.uv
-    for (let i = 0; i < uv.count; i++) uv.setX(i, (a + 20 + (b - a) * uv.getX(i)) / 48)
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(
+        i,
+        (a - west + (b - a) * uv.getX(i)) / (east - west),
+        0.5 + ((uv.getY(i) - 0.5) * 320) / (south - north),
+      )
     const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: texture }))
     m.receiveShadow = true
     m.rotation.x = -PI / 2
@@ -160,7 +164,7 @@ export function ground(scene) {
   }
   const time = { value: 0 },
     water = new T.Mesh(
-      new T.PlaneGeometry(160, 160),
+      new T.PlaneGeometry(rightBank - leftBank + 0.2, 320),
       new T.ShaderMaterial({
         uniforms: { time },
         vertexShader: `varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
@@ -178,7 +182,7 @@ export function ground(scene) {
  gl_FragColor=vec4(col,1.);}`,
       }),
     )
-  water.position.y = -0.68
+  water.position.set((leftBank + rightBank) / 2, -0.68, 0)
   water.rotation.x = -PI / 2
   scene.add(water)
   return time
@@ -189,14 +193,19 @@ export function bridge(scene) {
     [leftBank, 1],
     [rightBank, -1],
   ]) {
-    box(p, 0x857768, x - side * 0.26, -0.54, 0, 0.56, 1, 40)
-    for (let z = -20; z < 20; z += 0.54) {
+    box(p, 0x857768, x - side * 0.26, -0.54, 0, 0.56, 1, 320)
+    for (let z = north; z < south; z += 0.54) {
       const w = rand(0.23, 0.46)
       ball(p, pick([0xbbbbb0, 0xe1cfb0, 0x929695, 0xd8c9bb]), x, -0.37, z, w, 0.38, 0.41, 0.014)
       ball(p, pick([0x7cc638, 0x93ce35, 0x9cce39]), x - 0.04 * side, -0.08, z, 0.25, 0.16, 0.48)
       if (r() < 0.55) ball(p, 0x80898b, x + w * side, -0.65, z + 0.3, 0.34, 0.19, 0.27)
     }
   }
+  bake(p, scene)
+  for (const z of crossings) woodenBridge(scene, z)
+}
+function woodenBridge(scene, center) {
+  const p = group()
   const wood = 0x814225
   for (let j = 0; j < 15; j++) {
     const x = 8.72 + j * 0.35
@@ -217,5 +226,5 @@ export function bridge(scene) {
       if (i < 3) box(p, 0xbd7135, x + 0.9, 0.63, z, 1.83, 0.15, 0.14, 0.015)
     }
   }
-  bake(p, scene)
+  bake(p, scene).position.z = center
 }

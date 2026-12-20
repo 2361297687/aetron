@@ -7,6 +7,6 @@ const html = page.replace(
     fs.readFileSync('dist/' + file, 'utf8').replaceAll('</script', '<\\/script') +
     '</script>',
 )
-fs.writeFileSync('dist/蘑菇村.html', html)
+fs.writeFileSync('dist/射手村.html', html)
 const license = fs.readFileSync('node_modules/three/LICENSE', 'utf8')
-fs.appendFileSync('dist/蘑菇村.html', '\n<!--\n' + license + '\n-->\n')
+fs.appendFileSync('dist/射手村.html', '\n<!--\n' + license + '\n-->\n')

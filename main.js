@@ -1,5 +1,6 @@
 import { controls } from './ui.js'
 import * as T from 'three'
+import { bridgeAt } from './map/layout.js'
 import { village } from './map/village.js'
 import { hero, moveSpeed } from './character/player.js'
 import { navigation } from './map/navigation.js'
@@ -17,8 +18,8 @@ scene.add(new T.HemisphereLight(0xfff6ed, 0xffdbc4, 1.85))
 const sun = new T.DirectionalLight(0xfff5e3, 2.21)
 sun.position.set(-11, 34, 17)
 scene.add(sun)
-Object.assign(sun.shadow.camera, { left: -29, right: 29, top: 29, bottom: -29, near: 0.5, far: 84 })
-sun.shadow.mapSize.set(3072, 3072)
+Object.assign(sun.shadow.camera, { left: -56, right: 56, top: 56, bottom: -56, near: 0.5, far: 96 })
+sun.shadow.mapSize.set(4096, 4096)
 sun.shadow.normalBias = 0.029
 sun.shadow.bias = -0.00021
 sun.castShadow = true
@@ -120,7 +121,7 @@ function travel(distance) {
       step = 0
     }
   }
-  pos.y = pos.x > 8.43 && pos.x < 13.96 && Math.abs(pos.z) < 1.3 ? 0.079 : 0
+  pos.y = bridgeAt(pos.x, pos.z) ? 0.079 : 0
   feet.position.copy(pos)
   feet.position.y += 0.03
   return distance - step
