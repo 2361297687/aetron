@@ -1,8 +1,8 @@
 import { controls } from './ui.js'
 import * as T from 'three'
-import { village } from './village.js'
-import { hero, moveSpeed } from './player.js'
-import { navigation } from './navigation.js'
+import { village } from './map/village.js'
+import { hero, moveSpeed } from './character/player.js'
+import { navigation } from './map/navigation.js'
 import { PI, TAU, cos, sin, V, group, paint } from './art.js'
 const canvas = document.querySelector('#world'),
   renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })

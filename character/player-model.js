@@ -1,7 +1,7 @@
 // Character proportions are in sculpt units (the whole figure is about 100 high).
 // +Y points up, +Z points out of the face. All the body sections have closed backs.
 import * as T from 'three'
-import { PI, TAU, sin, cos, group, shape, bake, tube } from './art.js'
+import { PI, TAU, sin, cos, group, shape, bake, tube } from '../art.js'
 
 const skin = 0xffdfc6,
   peach = 0xf6af8d,

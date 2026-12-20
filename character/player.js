@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { PI, TAU, cos, sin, group } from './art.js'
+import { PI, TAU, cos, sin, group } from '../art.js'
 import { makeBody, legSegment } from './player-model.js'
 
 const scale = 0.019

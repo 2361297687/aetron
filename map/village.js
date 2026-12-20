@@ -20,7 +20,7 @@ import {
   loop,
   lathe,
   shape,
-} from './art.js'
+} from '../art.js'
 import { ao, road, waterAt, bridge, ground } from './terrain.js'
 const oak = 0x9b5227,
   dark = 0x592c20,

@@ -14,15 +14,19 @@ Node.js 22.12+，运行 `npm ci` 和 `npm run dev`。运行 `npm run build` 可�
 
 村庄采用正交投影，俯角 30°、方位角 45°。地图的两条主路沿 X/Z 轴铺设，因此屏幕上的道路与水平线夹角约为 26.6°。屏幕高度固定对应 17 个场景单位。画面居中跟随角色，没有缓动。
 
+### 源码目录
+
+人物模型和动作放在 `character/`，地图模型和寻路放在 `map/`。两者共用根目录的 `art.js`。
+
 | 源码 | 内容 |
 | --- | --- |
-| art.js | 几何体、笔触、轮廓与静态网格合批 |
-| village.js | 蘑菇屋、牧场、风车、树木、围栏和可碰撞物体 |
-| terrain.js | 地表和水面、桥梁 |
-| player-model.js | 角色三维造型、面部绘制与分关节模型 |
-| player.js | 待机呼吸、眨眼和按移动距离驱动的行走、奔跑与动作过渡 |
-| navigation.js | A* 网格寻路、对角防穿越和路径简化 |
-| main.js、ui.js | 相机、鼠标触控、场景更新、地图与音乐 |
+| [character/player-model.js](character/player-model.js) | 角色三维造型、面部绘制与分关节模型 |
+| [character/player.js](character/player.js) | 待机呼吸、眨眼和按移动距离驱动的行走、奔跑与动作过渡 |
+| [map/village.js](map/village.js) | 蘑菇屋、牧场、风车、树木、围栏和可碰撞物体 |
+| [map/terrain.js](map/terrain.js) | 地表、水面和桥梁 |
+| [map/navigation.js](map/navigation.js) | A* 网格寻路、对角防穿越和路径简化 |
+| [art.js](art.js) | 几何体、笔触、轮廓与静态网格合批 |
+| [main.js](main.js)、[ui.js](ui.js) | 相机、鼠标触控、场景更新、小地图与音乐 |
 
 ## GitHub Pages
 

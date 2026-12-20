@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { r, rand, pick, TAU, PI, sin, cos, group, ball, box, rod, bake } from './art.js'
+import { r, rand, pick, TAU, PI, sin, cos, group, ball, box, rod, bake } from '../art.js'
 export const leftBank = 8.9,
   rightBank = 13.5
 export const waterAt = (x, z) => x > leftBank && x < rightBank && Math.abs(z) > 1.35
