@@ -1,7 +1,7 @@
 import { controls } from './ui.js'
 import * as T from 'three'
 import { village } from './village.js'
-import { hero } from './player.js'
+import { hero, moveSpeed } from './player.js'
 import { navigation } from './navigation.js'
 import { PI, TAU, cos, sin, V, group, paint } from './art.js'
 const canvas = document.querySelector('#world'),
@@ -100,7 +100,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (target) go(target.x, target.z)
 })
 function walk(dt) {
-  let step = dt * 4.65
+  let step = dt * moveSpeed
   while (step > 0 && path.length) {
     const dest = path[0],
       dx = dest.x - pos.x,
@@ -120,6 +120,7 @@ function walk(dt) {
   pos.y = pos.x > 8.43 && pos.x < 13.96 && Math.abs(pos.z) < 1.3 ? 0.079 : 0
   feet.position.copy(pos)
   feet.position.y += 0.03
+  return dt * moveSpeed - step
 }
 const ghost = paint.clone()
 ghost.transparent = true
@@ -157,12 +158,13 @@ let last = performance.now(),
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
+  let travelled = 0
   if (!dialog.open) {
-    walk(dt)
+    travelled = walk(dt)
     t += dt
   }
   time.value = t
-  player.animate(t, path.length > 0)
+  player.animate(t, path.length > 0, travelled)
   motors.forEach((o) => (o.rotation.z = t * 0.38 + 0.37))
   goal.visible = path.length > 0
   pointer.position.y = 0.48 + 0.12 * sin(t * 6)

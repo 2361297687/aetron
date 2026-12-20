@@ -18,7 +18,8 @@ Node.js 22.12+，运行 `npm ci` 和 `npm run dev`。运行 `npm run build` 可�
 | art.js | 几何体、笔触、轮廓与静态网格合批 |
 | village.js | 蘑菇屋、牧场、风车、树木、围栏和可碰撞物体 |
 | terrain.js | 地表和水面、桥梁 |
-| player.js | 角色模型和待机、奔跑动作 |
+| player-model.js | 角色三维造型、面部绘制与分关节模型 |
+| player.js | 待机呼吸、眨眼和按移动距离驱动的行走动作 |
 | navigation.js | A* 网格寻路、对角防穿越和路径简化 |
 | main.js、ui.js | 相机、鼠标触控、场景更新、地图与音乐 |
 
