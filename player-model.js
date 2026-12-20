@@ -62,15 +62,18 @@ function section(p, c, sections, ink = 0.55, exponent = 1, modify = null, sides 
   return shape(p, g, c, 0, 0, 0, 1, 1, 1, ink)
 }
 
+// The chin sits forward of the neck. Pulling the underside back into the
+// jaw leaves space between the cheek, ear and shoulder in a true side view.
 const skull = [
-  [-25, 0.01, 0.01, 6],
-  [-24, 7, 10, 6],
-  [-22, 13.6, 15.6, 5],
-  [-19, 19.5, 19.4, 3.15],
-  [-15, 23.5, 21.7, 1.6],
-  [-11, 25, 23.2, 0.7],
-  [-5, 25.25, 24.15, -0.06],
-  [2, 25, 24.6, -0.45],
+  [-25, 0.01, 0.01, 14.38],
+  [-24.55, 6, 4.12, 13.73],
+  [-23.35, 11.9, 8.1, 11.82],
+  [-21, 17.46, 13.9, 7.68],
+  [-18.1, 21.38, 18.9, 3.99],
+  [-14.5, 23.66, 21.3, 2.08],
+  [-9, 24.45, 22.81, 0.06],
+  [-4, 24.65, 23.5, -0.32],
+  [2, 24.64, 24.6, -0.45],
   [9, 24.2, 23.8, -1],
   [15, 21.6, 21.2, -1.35],
   [20, 17.25, 16.8, -1.55],
@@ -92,7 +95,7 @@ function skullPoint(theta, y) {
     return T.MathUtils.lerp(a[k], b[k], smooth(t)) + t * (1 - t) * (b[0] - a[0]) * (m * (1 - t) - n * t)
   }
   const x = interp(1) * sin(theta)
-  const z = interp(3) + interp(2) * signedPower(cos(theta), 0.86)
+  const z = interp(3) + interp(2) * signedPower(cos(theta), 1.19)
   return [x, y, z]
 }
 
@@ -106,17 +109,17 @@ function headSurface(p) {
       return Math.exp(-(((Math.abs(x) - cx) / w) ** 2 + ((y - cy) / h) ** 2))
     }
     const relief =
-      1.06 * bulge(0, -11, 2.15, 1.82) +
-      0.57 * bulge(0, -8, 1.8, 3.8) -
-      0.54 * bulge(10, -6.6, 5.2, 3.4) +
-      0.51 * bulge(0, -17, 4.1, 1.3)
+      0.23 * bulge(0, -13.65, 2.12, 1.34) +
+      0.16 * bulge(0, -11, 1.7, 2.6) -
+      0.86 * bulge(14.4, -10.18, 5.38, 4.13) +
+      0.14 * bulge(0, -20.8, 3.2, 1.2)
     return [x, y, z + Math.max(0, cos(a)) * relief]
   })
   // Parameterize the artwork by longitude, not a flat screen-space plane.
   const uv = []
   for (let j = 0; j <= rows; j++)
     for (let i = 0; i <= sides; i++) uv.push(0.5 + ((i / sides - 0.5) * TAU) / 2.5, j / rows)
-  shape(p, g, 0xffffff, 0, 0, 0, 1, 1, 1, 0.73)
+  shape(p, g, 0xffffff, 0, 0, 0, 1, 1, 1, 0.61)
   return new T.Float32BufferAttribute(uv, 2)
 }
 
@@ -145,43 +148,51 @@ function portrait(closed) {
   }
   c.fillStyle = gradient(-12, 25, '#f0b397', '#ffe2cc', '#ffe6d1', '#ffe0c7', '#ffcfb3')
   c.fillRect(-32, -26, 64, 52)
-  path('#bd7165', 'M -11 11.2 L -8.25 11.2 Q -10.35 15 -9.34 19.4 Q -11.1 16 -11 11.2')
+  // The tapered mark is under the character's right eye.
+  path(
+    '#c57667',
+    'M -11.67 14.73 Q -10.44 15.21 -9.42 14.82 Q -10.52 17.27 -10.66 20.93 Q -11.97 17.49 -11.67 14.73',
+  )
   for (const side of [-1, 1]) {
     c.save()
-    c.scale(side, 1.047)
-    const cheek = c.createRadialGradient(16, 14, 0, 16, 14, 5)
-    cheek.addColorStop(0, '#ff97794a')
-    cheek.addColorStop(1, '#ff966600')
-    ellipse(cheek, 16, 14, 5.4, 2.42)
+    c.scale(side, 1)
+    const cheek = c.createRadialGradient(17, 15.52, 0.26, 17, 15.52, 6.5)
+    cheek.addColorStop(0, '#fc7f7f77')
+    cheek.addColorStop(1, '#ff847300')
+    ellipse(cheek, 17, 15.55, 6.6, 3.18)
+    // Inward-sloping brows, low inner corners and a heavy upper lid.
     path(
-      '#351f1b',
-      'M 4.85 1.58 Q 4.08 .67 5.36 .19 Q 12.89 -2.93 19.2 -.6 Q 14.8 -.83 8.04 2.07 Q 6.17 2.72 4.85 1.58',
+      '#281c19',
+      'M 4.02 4.48 C 3.77 3.81 4.66 3.36 5.28 2.92 Q 13.22 -1.39 18.96 -.41 C 12.22 .24 8.78 5.76 4.02 4.48',
     )
     if (closed) {
-      path('#352527', 'M 4.7 9.2 Q 11 11.8 18.8 7.8 Q 17.8 10.63 11.8 11.53 Q 6.4 11.79 4.7 9.2')
+      path(
+        '#301e1e',
+        'M 4.97 11.83 Q 11.3 14.05 20.4 9.23 Q 19.5 12.76 12.4 13.59 Q 6.3 13.87 4.97 11.83',
+      )
     } else {
-      const eye = new Path2D(
-        'M 4.92 7.22 Q 10 3.25 18.5 5.38 Q 18.7 13.91 12.37 14.42 Q 4.83 15 4.92 7.22',
+      const opening = new Path2D(
+        'M 4.87 9.76 C 7.82 6.74 15.06 5.32 21.18 6.11 Q 21.35 12.52 16.79 14.99 Q 13.51 16.78 8.29 15.16 Q 5.76 14.49 5.04 9.16',
       )
       c.save()
-      c.clip(eye)
-      c.fillStyle = gradient(5, 13, '#93857e', '#f2edf0', '#ffffff')
-      c.fillRect(2, 2, 20, 16)
-      ellipse('#301915', 11.48, 8.65, 5.18, 5.94)
-      ellipse(gradient(5, 14, '#210e10', '#321412', '#71341f', '#bd6c46'), 11.48, 8.7, 4.63, 5.38)
-      ellipse('#200e0e', 11.06, 8.87, 2.54, 3.68)
-      ellipse('#fffefe', 11.42 - 2.55 * side, 7.75, 1.09, 1.13)
-      ellipse('#f5cdad', 11.15 + 2.2 * side, 12.41, 0.44, 0.63)
+      c.clip(opening)
+      c.fillStyle = gradient(6.25, 14.4, '#968987', '#f1e9e8', '#fffdfc')
+      c.fillRect(3, 4, 20, 14)
+      ellipse('#241415', 12.54, 9.95, 6.03, 6.48)
+      ellipse(gradient(6, 15.88, '#170d0b', '#301414', '#682d1b', '#ad5735'), 12.53, 9.96, 5.54, 5.96)
+      ellipse('#1c0e0b', 11.97, 9.58, 2.85, 4.17)
+      ellipse('#fffdf9', 12.11 - 2.68 * side, 9.0, 1.14, 1.11)
+      ellipse('#e4af95', 12.06 + 2.1 * side, 13.71, 0.49, 0.52)
       c.restore()
       path(
-        '#251717',
-        'M 4.25 8.09 Q 5.85 2.93 19.13 3.91 Q 19.59 8.04 17.6 10.9 L 17.78 6.05 Q 10 4.52 4.25 8.09',
+        '#241514',
+        'M 4.16 10.16 Q 4.43 9.13 6.06 7.79 L 4.58 8.57 Q 9.83 3.36 21.41 4.81 Q 21.93 9.34 19.72 11.67 L 20.23 6.77 Q 10.17 6.21 4.16 10.16',
       )
-      path('#66382a', 'M 16.09 13.32 Q 17.48 12.57 18.27 10.81 Q 18.46 12.29 16.09 13.32')
+      path('#382423', 'M 16.66 15.07 Q 18.92 13.54 19.54 11.82 Q 19.55 14.38 16.66 15.07')
     }
     c.restore()
   }
-  path('#733e34', 'M -1.97 19 Q 0 17.85 1.88 19 Q 0 18.72 -1.97 19')
+  path('#562d27', 'M -2.25 20.80 Q -.01 19.35 2.25 20.80 Q 0 20.14 -2.25 20.80')
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 4
@@ -191,12 +202,22 @@ function portrait(closed) {
 // Each lock is a closed tapered volume curving from the crown towards
 // the temples, fringe or nape. Angles are measured from the face centre.
 function hair(p) {
+  // Sweep the upper hair back, then narrow it behind the ear.
+  function contour(x, y, z) {
+    const back = smooth(-z / 21)
+    const nape = smooth((-y - 4) / 21)
+    return [
+      x * (1 - 0.09 * nape),
+      y + back * nape * 1.2 + 0.93 * smooth(z / 24),
+      z * (1.04 - 0.06 * back - 0.2 * nape) - 0.85,
+    ]
+  }
   const cap = surface(80, 24, (a, t) => {
     const edge =
       1.18 + 0.78 * smooth((Math.abs(a) - 0.62) / 0.74) + 0.45 * smooth((Math.abs(a) - 1.53) / 0.84)
     const phi = edge * (1 - t)
     const r = 26.62
-    return [r * sin(phi) * sin(a), r * cos(phi) + 0.93, r * sin(phi) * cos(a) - 1.23]
+    return contour(r * sin(phi) * sin(a), r * cos(phi) + 0.93, r * sin(phi) * cos(a) - 1.23)
   })
   shape(p, cap, 0x12141b, 0, 0, 0, 1, 1, 1, 0.41)
   function lock(angle, end, sweep, width, depth, start = 0.05, bend = 0, flare = 0) {
@@ -204,15 +225,18 @@ function hair(p) {
     const g = surface(sides, 22, (a, t) => {
       const u = 1 - t,
         phi = start + u * (end - start)
-      const swell = sin(PI * t) ** 0.81
+      const swell = sin(PI * t) ** 0.73
       const azimuth =
-        angle + sweep * (u ** 4 - 0.5) + bend * sin(PI * u) + width * sin(a) * Math.min(1, swell * 1.34)
+        angle +
+        sweep * (u ** 3.2 - 0.5) +
+        bend * sin(PI * u) +
+        width * sin(a) * Math.min(1, swell * 1.42)
       const r = 26.2 + depth * swell * (0.6 + 0.57 * cos(a)) + flare * u ** 4
-      return [
+      return contour(
         r * sin(phi) * sin(azimuth),
         1.61 + 1.082 * r * cos(phi),
         -1.46 + r * sin(phi) * cos(azimuth),
-      ]
+      )
     })
     const tones = [0x06070b, 0x101118, 0x1b1d25, 0x262a35, 0x383e4a, 0x4c5260, 0x676d79]
     shape(
@@ -234,44 +258,82 @@ function hair(p) {
       0.29,
     )
   }
+  // Fine flyaways follow the rounded crown in profile.
+  for (let k = 0; k < 2; k++) {
+    const arc = new T.CubicBezierCurve3(
+      new T.Vector3(1, 29.42, 6),
+      new T.Vector3(0.21, 36, 3.4),
+      new T.Vector3(-0.58, 36 + k, -5),
+      new T.Vector3(1 - 4 * k, 33.32 - k * 1.93, -11 - 4 * k),
+    )
+    const tip = surface(8, 20, (a, t) => {
+      const center = arc.getPoint(t),
+        width = 0.56 * (1 - t) + 0.012
+      return [center.x + cos(a) * width, center.y - sin(a) * width, center.z]
+    })
+    shape(p, tip, 0x282934, 0, 0, 0)
+  }
   // Short lower layer under the ears and across the neck.
   for (let j = 0; j <= 10; j++) {
-    const a = 1.39 + j * 0.35
+    const a = 1.68 + j * 0.292
     lock(
       a,
-      2.13 + 0.44 * sin((j * PI) / 10) + 0.105 * cos(6.1 * a),
+      2.287 + 0.39 * sin((j * PI) / 10) + 0.045 * cos(6.1 * a),
       0.28 * sin(3 * a),
       0.29,
       3.6,
       1.25,
       0.08,
-      3.15,
+      2.34,
     )
   }
   for (let j = 0; j < 10; j++) {
-    const a = 1.21 + j * 0.432
+    const a = 1.45 + j * 0.376
     lock(
       a,
-      1.81 + 0.32 * sin((j * PI) / 9) + 0.16 * cos(j * 4),
-      0.48 * cos(2.2 * a),
-      0.348,
+      1.91 + 0.42 * sin((j * PI) / 9) + 0.044 * cos(j * 4),
+      0.26 * cos(2.2 * a),
+      0.38,
       4.82,
       0.025,
-      0.119 * sin(j),
-      4.81,
+      0.11 * sin(j),
+      2.59,
     )
   }
   // Layered side-swept fringe with asymmetrical tips.
   for (const s of [-1, 1]) {
-    lock(1.23 * s, 2.02, -0.16 * s, 0.224, 3.1, 0.94, 0.07 * s, 1.19)
-    lock(1.64 * s, 1.91, 0.16 * s, 0.263, 4.82, 0.05, -0.12 * s, 4.06)
+    // Side locks run in front of the ears then curl gently into the jaw.
+    const curve = new T.CubicBezierCurve3(
+      new T.Vector3(20 * s, 16, 13),
+      new T.Vector3(26.65 * s, 2, 10.75),
+      new T.Vector3(24.8 * s, -15, 5.9),
+      new T.Vector3(19.85 * s, -19.72, 11.88),
+    )
+    const strand = surface(20, 20, (a, t) => {
+      const pt = curve.getPoint(1 - t)
+      const size = sin(PI * t) ** 0.84
+      return [pt.x + 3.42 * size * sin(a), pt.y, pt.z + 3.46 * size * cos(a)]
+    })
+    shape(
+      p,
+      strand,
+      (v, i) => [0x15171f, 0x1f212a, 0x252734, 0x1e2028, 0x22252f][i % 5],
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0.28,
+    )
+    lock(1.48 * s, 1.844, 0.16 * s, 0.379, 4.66, 0.032, -0.058 * s, 3.69)
   }
-  lock(-1.22, 1.415, -0.526, 0.37, 5.46, 0.03, 0.16, 7.34)
-  lock(-1.016, 1.79, 0.254, 0.341, 5.12, 0.031, -0.08, 4.5)
-  lock(-0.619, 1.689, 0.55, 0.374, 5.17, 0.04, -0.04, 4.48)
-  lock(0.071, 1.707, 0.54, 0.436, 5.85, 0.03, -0.243, 5.11)
-  lock(0.643, 1.705, 0.69, 0.38, 6.02, 0.021, -0.137, 5.82)
-  lock(1.076, 1.637, 0.755, 0.311, 5.92, 0.031, -0.113, 7.28)
+  lock(-1.244, 1.445, -0.48, 0.363, 5.76, 0.03, 0.092, 6.41)
+  lock(-1.014, 1.765, 0.258, 0.336, 5.42, 0.031, -0.085, 3.84)
+  lock(-0.636, 1.797, 0.582, 0.353, 5.7, 0.04, -0.113, 4.93)
+  lock(0.131, 1.803, 0.524, 0.441, 6.03, 0.03, -0.282, 5.46)
+  lock(0.658, 1.79, 0.549, 0.407, 6.25, 0.021, -0.149, 5.46)
+  lock(1.097, 1.665, 0.706, 0.36, 5.73, 0.031, -0.146, 6.37)
 }
 
 function makeHead(parent) {
@@ -289,22 +351,22 @@ function makeHead(parent) {
   mesh.material.map = eyes[0]
   hair(base)
   for (const s of [-1, 1]) {
-    const ear = group(base, 25.57 * s, -9.66, 4.2)
-    ear.rotation.y = s * 0.61
-    oval(ear, skin, 0, 0, 0, 4.38, 5.85, 2.75, 0.72)
-    oval(ear, peach, 0.27 * s, -0.33, 2, 2.74, 3.7, 0.89)
+    const ear = group(base, 26.03 * s, -9.71, -0.59)
+    ear.rotation.y = s * 1.08
+    oval(ear, skin, 0, 0, 0, 4.21, 5.68, 3.67, 0.42)
+    oval(ear, peach, 0.27 * s, -0.33, 2.94, 2.74, 3.7, 0.94)
     tube(
       ear,
       0xc7754e,
       [
-        [1.76 * s, 0.12, 2.64],
-        [1.22 * s, 1.73, 2.61],
-        [-0.16 * s, 1.74, 2.74],
-        [-1.21 * s, 0.16, 2.86],
+        [1.76 * s, 0.12, 3.57],
+        [1.22 * s, 1.73, 3.58],
+        [-0.16 * s, 1.74, 3.73],
+        [-1.21 * s, 0.16, 3.84],
       ],
       0.43,
     )
-    oval(ear, skin, -1.19 * s, -1.55, 2.63, 1.23, 1.58, 0.6)
+    oval(ear, skin, -1.19 * s, -1.55, 3.65, 1.23, 1.58, 0.6)
   }
   bake(base, head, false)
   return {
@@ -320,11 +382,11 @@ function torso(p) {
   const profile = [
     [1, 0.1, 0.1],
     [2.5, 7, 5.86],
-    [5.7, 7.6, 6.32],
-    [8, 7.38, 6.04, 0.1],
-    [11.1, 7.07, 5.97],
-    [14, 7.67, 6.16],
-    [16.33, 8.65, 6.1],
+    [5.7, 7.6, 7.57],
+    [8, 8.03, 8.18, 0.57],
+    [11.1, 7.79, 7.61, 0.23],
+    [14, 7.83, 6.97, 0.22],
+    [16.33, 8.65, 6.7],
     [17.94, 8.84, 5.57],
     [19, 7.99, 4.99],
     [20, 4.56, 3.96],
@@ -345,7 +407,7 @@ function torso(p) {
     },
     36,
   )
-  oval(p, 0xedb293, 0, 7.6, 6.19, 0.26, 0.31, 0.14)
+  oval(p, 0xedb293, 0, 7.6, 8.65, 0.26, 0.31, 0.14)
 }
 
 function waistband(p) {
@@ -428,7 +490,7 @@ function thigh(p) {
     sections,
     0.355,
     0.84,
-    null,
+    ([x, y, z]) => [x, y, z * 1.15],
     36,
   )
 }
@@ -572,16 +634,19 @@ export function makeBody(root) {
   const chest = part(hips, 'chest', torso)
   const { head, blink } = makeHead(chest)
   head.name = 'head'
-  head.scale.setScalar(0.777)
+  head.scale.set(0.777, 0.777, 0.779)
+  belt.scale.z = 1.215
   const limbs = [-1, 1].map((s) => {
     const shoulder = part(chest, 'shoulder', upperArm, s * 7.66, 16.12)
+    shoulder.position.z = -0.42
     const elbow = part(shoulder, 'elbow', (p) => fist(p, s), 0, -10.43)
     const hip = part(hips, 'hip', thigh, s * 4.57)
     const knee = part(hip, 'knee', calf, 0, -legSegment)
     const ankle = part(knee, 'ankle', (p) => foot(p, s), 0, -legSegment)
     shoulder.scale.set(0.89, 0.98, 0.89)
-    knee.scale.set(1.03, 1, 1.03)
-    ankle.scale.set(1, 1, 0.79)
+
+    knee.scale.set(1.1, 1, 0.99)
+    ankle.scale.set(1.08, 1, 0.735)
     const arm = bendSection(shoulder, elbow.position.y, (y) => smooth((-y - 6.74) / 7.38))
     const cloth = bendSection(hip, 0, (y) => smooth((y + 8) / 8))
     const hem = bendSection(hip, -legSegment, (y) => 0.32 * smooth((-y - 8) / 4.8))

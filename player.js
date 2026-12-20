@@ -38,15 +38,15 @@ export function hero(scene) {
     const w = phase * TAU,
       breath = sin(time * 2.56)
     const sway = amount * sin(w)
-    const height = mix(30.78, 28.59 + 1.90 * sin(w) ** 2, amount)
+    const height = mix(30.78, 28.59 + 1.9 * sin(w) ** 2, amount)
     hips.position.set(-1.11 * sway, height, 0)
     belt.rotation.y = -0.093 * cos(w) * amount
     chest.rotation.order = 'YXZ'
-    chest.rotation.set(0.013 + 0.059 * amount, amount * 0.135 * cos(w), -0.036 * sway + 0.009 * breath)
+    chest.rotation.set(0.112 + 0.021 * amount, amount * 0.135 * cos(w), -0.036 * sway + 0.009 * breath)
     chest.scale.y = 1 + breath * 0.016 * (1 - amount)
-    head.position.set(0, 41.25, -1.85 * amount)
+    head.position.set(0, 41.78, 0.04 - 1.3 * amount)
     head.rotation.set(
-      -0.152 - chest.rotation.x + 0.018 * breath - 0.031 * amount * cos(2 * w),
+      -0.085 - chest.rotation.x + 0.018 * breath - 0.031 * amount * cos(2 * w),
       -chest.rotation.y * 0.72 + 0.035 * sin(time * 1.94),
       0.024 * sway,
     )
@@ -56,14 +56,14 @@ export function hero(scene) {
       const swing = cos(u * TAU)
       shoulder.rotation.order = 'ZXY'
       shoulder.rotation.set(
-        mix(0.068 + 0.026 * breath, 0.197 + 0.531 * swing, amount),
+        mix(0.19 + 0.026 * breath, 0.197 + 0.531 * swing, amount),
         0,
         s * (0.435 + 0.018 * breath - 0.131 * amount),
       )
-      elbow.rotation.x = mix(-0.151, -0.56 + 0.29 * swing, amount)
+      elbow.rotation.x = mix(-0.206, -0.56 + 0.29 * swing, amount)
       elbow.rotation.z = -s * 0.049
       const dest = step(u)
-      const reachZ = mix(s * 0.59, dest.z, amount),
+      const reachZ = mix(s * 2.65, dest.z, amount),
         down = height - mix(4.2, dest.y, amount)
       // Equal thigh and shin lengths give a bisector at the two-link IK solution.
       const halfBend = Math.acos(Math.min(1, Math.hypot(down, reachZ) / (2 * legSegment)))
