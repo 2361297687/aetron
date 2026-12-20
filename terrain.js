@@ -1,0 +1,221 @@
+import * as T from 'three'
+import { r, rand, pick, TAU, PI, sin, cos, group, ball, box, rod, bake } from './art.js'
+export const leftBank = 8.9,
+  rightBank = 13.5
+export const waterAt = (x, z) => x > leftBank && x < rightBank && Math.abs(z) > 1.35
+export const road = (x, z) =>
+  Math.min(
+    Math.abs(x - 0.19 * sin(z)),
+    Math.abs(z - 0.2 * sin(x * 0.87)),
+    Math.abs(x - 18),
+    Math.hypot(x, z) - 1.05,
+  )
+const s = 64,
+  can = document.createElement('canvas')
+can.width = s * 48
+can.height = s * 40
+const c = can.getContext('2d', { willReadFrequently: true })
+c.scale(s, s)
+c.translate(20, 20)
+function oval(x, z, a, b, color, angle = 0) {
+  c.fillStyle = color
+  c.beginPath()
+  c.ellipse(x, z, a, b, angle, 0, TAU)
+  c.fill()
+}
+export function ao(x, z, a, b = a, alpha = 0.64) {
+  c.save()
+  c.translate(x, z)
+  c.scale(a, b)
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, 1)
+  g.addColorStop(0, 'rgba(49,24,16,' + alpha + ')')
+  g.addColorStop(0.66, 'rgba(64,43,13,' + alpha * 0.58 + ')')
+  g.addColorStop(1, '#45251500')
+  oval(0, 0, 1, 1, g)
+  c.restore()
+}
+function pebble(x, z, w, h, side = false) {
+  const points = [],
+    n = 8,
+    ang = rand(-0.35, 0.35) + (side ? PI / 2 : 0)
+  for (let i = 0; i < n; i++) {
+    const a = (TAU * (i + 0.5)) / n
+    const dx = Math.sign(cos(a)) * Math.pow(Math.abs(cos(a)), 0.58) * w * rand(0.81, 1.05)
+    const dz = Math.sign(sin(a)) * Math.pow(Math.abs(sin(a)), 0.58) * h * rand(0.79, 1)
+    points.push([x + dx * cos(ang) - dz * sin(ang), z + dz * cos(ang) + dx * sin(ang)])
+  }
+  function layer(off, col) {
+    c.fillStyle = col
+    c.beginPath()
+    c.moveTo((points[0][0] + points[7][0]) / 2 + off, (points[0][1] + points[7][1]) / 2 + off)
+    points.forEach(([u, v], j) => {
+      const [m, n] = points[(j + 1) % 8]
+      c.quadraticCurveTo(u + off, v + off, (u + m) / 2 + off, (v + n) / 2 + off)
+    })
+    c.fill()
+  }
+  layer(0.036, '#b58056')
+  layer(0.016, '#d3a373')
+  layer(-0.02, '#fff1bd')
+  layer(0, pick(['#f7dda8', '#f6d8a5', '#eac28c', '#f5cd93', '#f9dfa7']))
+}
+function base() {
+  c.fillStyle = '#90c83b'
+  c.fillRect(-22, -22, 56, 46)
+  // A repeating, seamless painted swatch avoids thousands of off-road strokes.
+  const patch = document.createElement('canvas')
+  patch.width = patch.height = s * 9
+  const brush = patch.getContext('2d', { willReadFrequently: true })
+  brush.scale(s, s)
+  for (let i = 0; i < 6400; i++) {
+    const x = r() * 9,
+      z = r() * 9,
+      large = i < 1550
+    const a = large ? r() ** 3 * 0.9 + 0.055 : rand(0.02, 0.105)
+    const angle = r() * PI
+    brush.fillStyle = large
+      ? pick(['#fff34723', '#e2ed4529', '#34923328', '#3d97221c'])
+      : pick(['#fff77e66', '#74a42288', '#5daa3088', '#c5ee4566'])
+    for (const dx of [0, x < 4.5 ? 9 : -9])
+      for (const dz of [0, z < 4.5 ? 9 : -9]) {
+        if (x + dx < -a || x + dx > 9 + a || z + dz < -a || z + dz > 9 + a) continue
+        brush.beginPath()
+        brush.ellipse(x + dx, z + dz, a, a * (large ? 0.7 : 0.4), angle, 0, TAU)
+        brush.fill()
+      }
+  }
+  for (let x = -20; x < 28; x += 9) for (let z = -20; z < 20; z += 9) c.drawImage(patch, x, z, 9, 9)
+  for (let i = 0; i < 85000; i++) {
+    const x = rand(-20, 28),
+      z = rand(-20, 20),
+      d = road(x, z)
+    if (d > 2.27) continue
+    const a = rand(0.16, 0.44) * Math.min(1, (2.35 - d) * 1.25)
+    if (d < 1.84 + rand(-0.15, 0.26))
+      oval(
+        x,
+        z,
+        a,
+        a * 0.85,
+        d > 1.72
+          ? pick(['#bfa731aa', '#d8ac57bb', '#d1bb4eaa'])
+          : pick(['#eab86e', '#efc67e', '#efc47b', '#f8cd87']),
+      )
+  }
+  for (let i = 0; i < 38500; i++) {
+    const x = rand(-20, 28),
+      z = rand(-20, 20),
+      d = road(x, z)
+    if (d < 1.92)
+      oval(
+        x,
+        z,
+        rand(0.01, 0.1),
+        rand(0.01, 0.043),
+        pick(['#ba804645', '#fffddc65', '#ffefbd55']),
+        r() * PI,
+      )
+  }
+  for (let i = -19; i < 27; i += 0.58) {
+    for (const sign of [-1, 1]) {
+      const v = rand(1.57, 1.8) * sign
+      if (Math.abs(i) > 2 && Math.abs(i - 18) > 2 && r() > 0.2)
+        pebble(i, v + 0.16 * sin(i * 0.87), rand(0.21, 0.32), rand(0.1, 0.17))
+      for (const axis of [0, 18])
+        if (Math.abs(i) > 2 && r() > 0.24)
+          pebble(axis + v + 0.16 * sin(i), i, rand(0.2, 0.31), rand(0.08, 0.17), true)
+    }
+  }
+  for (let a = -19; a < 27; a += 0.74)
+    for (let b = -19; b < 20; b += 0.52) {
+      const x = a + rand(-0.09, 0.09),
+        z = b + rand(-0.1, 0.1),
+        d = road(x, z)
+      if (d < 1.42 && r() < (Math.hypot(x, z) < 2.48 ? 0.86 : 0.4))
+        pebble(x, z, rand(0.18, 0.37), rand(0.13, 0.25), false)
+    }
+  for (let i = 0; i < 15000; i++) {
+    const x = rand(-20, 28),
+      z = rand(-20, 20)
+    oval(x, z, r() * 0.027 + 0.005, 0.013, pick(['#3826042b', '#ffffd840']))
+  }
+}
+base()
+export function ground(scene) {
+  const texture = new T.CanvasTexture(can)
+  texture.colorSpace = T.SRGBColorSpace
+  texture.anisotropy = 4
+  for (const [a, b] of [
+    [-20, leftBank],
+    [rightBank, 28],
+  ]) {
+    const g = new T.PlaneGeometry(b - a, 40),
+      uv = g.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (a + 20 + (b - a) * uv.getX(i)) / 48)
+    const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: texture }))
+    m.receiveShadow = true
+    m.rotation.x = -PI / 2
+    m.position.x = (a + b) / 2
+    scene.add(m)
+  }
+  const time = { value: 0 },
+    water = new T.Mesh(
+      new T.PlaneGeometry(160, 160),
+      new T.ShaderMaterial({
+        uniforms: { time },
+        vertexShader: `varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+        fragmentShader: `varying vec3 wp;uniform float time;
+ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+ void main(){vec2 p=wp.xz;float t=time*.55;float bank=min(abs(p.x-8.9),abs(p.x-13.5));
+ vec2 q=vec2(p.x-p.y,p.x+p.y)*vec2(1.6,9.);
+ float n=noise(q+vec2(t,t*.5)+noise(p*4.-t)*1.6)*.7+noise(q*.54-t)*.3;
+ vec3 col=mix(vec3(.015,.48,.91),vec3(.08,.84,.98),clamp(n*1.3-.27+max(0.,1.-bank)*.6,0.,1.));
+ col=mix(col,vec3(.72,.99,1.),smoothstep(.72,.77,n)*.95);
+ col*=.72+.28*smoothstep(0.,.7,bank);if(p.x>8.&&p.x<14.)col*=.6+.4*smoothstep(1.,1.94,abs(p.y));
+ if(abs(bank-.4-n*.36)<.025)col=vec3(.76,.98,1.);
+ gl_FragColor=vec4(col,1.);}`,
+      }),
+    )
+  water.position.y = -0.68
+  water.rotation.x = -PI / 2
+  scene.add(water)
+  return time
+}
+export function bridge(scene) {
+  const p = group()
+  for (const [x, side] of [
+    [leftBank, 1],
+    [rightBank, -1],
+  ]) {
+    box(p, 0x857768, x - side * 0.26, -0.54, 0, 0.56, 1, 40)
+    for (let z = -20; z < 20; z += 0.54) {
+      const w = rand(0.23, 0.46)
+      ball(p, pick([0xbbbbb0, 0xe1cfb0, 0x929695, 0xd8c9bb]), x, -0.37, z, w, 0.38, 0.41, 0.014)
+      ball(p, pick([0x7cc638, 0x93ce35, 0x9cce39]), x - 0.04 * side, -0.08, z, 0.25, 0.16, 0.48)
+      if (r() < 0.55) ball(p, 0x80898b, x + w * side, -0.65, z + 0.3, 0.34, 0.19, 0.27)
+    }
+  }
+  const wood = 0x814225
+  for (let j = 0; j < 15; j++) {
+    const x = 8.72 + j * 0.35
+    box(p, pick([0xdf9651, 0xd8863d, 0xe6a654]), x, 0.012, 0, 0.34, 0.13, rand(2.92, 3.12), 0.011)
+    for (let sign of [-1, 1]) {
+      box(p, 0x9a6138, x + rand(-0.125, 0.125), 0.082, sign * 0.7, 0.014, 0.006, r() + 0.2)
+      ball(p, 0x593725, x, 0.079, sign * 1.17, 0.04, 0.02, 0.04)
+    }
+  }
+  for (let sign of [-1, 1]) {
+    const z = sign * 1.44
+    box(p, wood, 11.18, -0.13, z, 5.45, 0.27, 0.19)
+    for (let i = 0; i <= 3; i++) {
+      const x = 8.48 + 1.8 * i
+      rod(p, wood, [x, -0.8, z], [x, 0.97, z], 0.14, 0.13, 10, 0.016)
+      ball(p, 0xf2c274, x, 0.97, z, 0.136, 0.03, 0.136)
+      for (let y of [0.57, 0.64, 0.71]) rod(p, 0xe3b561, [x, y, z], [x, y + 0.065, z], 0.155)
+      if (i < 3) box(p, 0xbd7135, x + 0.9, 0.63, z, 1.83, 0.15, 0.14, 0.015)
+    }
+  }
+  bake(p, scene)
+}

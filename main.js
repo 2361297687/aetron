@@ -1,0 +1,196 @@
+import { controls } from './ui.js'
+import * as T from 'three'
+import { village } from './village.js'
+import { hero } from './player.js'
+import { navigation } from './navigation.js'
+import { PI, TAU, cos, sin, V, group, paint } from './art.js'
+const canvas = document.querySelector('#world'),
+  renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
+const scene = new T.Scene(),
+  camera = new T.OrthographicCamera(-10, 10, 8, -8, 0.1, 140)
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = T.PCFSoftShadowMap
+renderer.shadowMap.autoUpdate = false
+renderer.shadowMap.needsUpdate = true
+scene.background = new T.Color(0x86d9ff)
+scene.add(new T.HemisphereLight(0xfff6ed, 0xffdbc4, 1.85))
+const sun = new T.DirectionalLight(0xfff5e3, 2.21)
+sun.position.set(-11, 34, 17)
+scene.add(sun)
+Object.assign(sun.shadow.camera, { left: -29, right: 29, top: 29, bottom: -29, near: 0.5, far: 84 })
+sun.shadow.mapSize.set(3072, 3072)
+sun.shadow.normalBias = 0.029
+sun.shadow.bias = -0.00021
+sun.castShadow = true
+const villageData = village(scene)
+const { time, motors, props, blocks, smoke } = villageData
+const route = navigation(blocks)
+// Keep the player legible even behind a fence, an eave, or a canopy.
+const actors = new T.Scene()
+actors.add(scene.children[0].clone())
+const key = sun.clone()
+key.castShadow = false
+actors.add(key)
+const player = hero(actors),
+  pos = player.root.position
+player.root.traverse((o) => {
+  o.castShadow = false
+  o.receiveShadow = false
+})
+const dir = new V(1, Math.sqrt(2 / 3), 1).normalize()
+function resize() {
+  const width = canvas.clientWidth,
+    height = canvas.clientHeight
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.max(1, 1900 / width)))
+  renderer.setSize(width, height, false)
+  const top = 8.5,
+    right = (width / height) * top
+  Object.assign(camera, { left: -right, right, top, bottom: -top })
+  camera.updateProjectionMatrix()
+}
+resize()
+window.addEventListener('resize', resize)
+function disc(parent, inner, outer, color, opacity = 1) {
+  const mesh = new T.Mesh(
+    new T.RingGeometry(inner, outer, 56),
+    new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
+  )
+  parent.add(mesh)
+  mesh.rotation.x = -PI / 2
+  return mesh
+}
+const feet = group(scene),
+  goal = group(scene)
+for (let i = 0; i < 7; i++) disc(feet, 0, 0.19 + i * 0.051, 0x401908, 0.124).scale.y = 0.79
+disc(feet, 0.536, 0.57, 0xfff8ab, 0.97)
+disc(feet, 0.57, 0.598, 0xffbc25, 0.86)
+for (let j = 0; j < 4; j++) {
+  const a = PI * 0.25 + (j * PI) / 2,
+    m = new T.Mesh(new T.OctahedronGeometry(0.08), new T.MeshBasicMaterial({ color: 0xfff8a7 }))
+  m.position.set(0.59 * sin(a), 0, 0.59 * cos(a))
+  feet.add(m)
+}
+disc(goal, 0.32, 0.405, 0xffffff)
+disc(goal, 0.411, 0.47, 0xffbc23)
+const pointer = new T.Mesh(
+  new T.ConeGeometry(0.18, 0.34, 4),
+  new T.MeshBasicMaterial({ color: 0xffe244 }),
+)
+goal.add(pointer)
+pointer.rotation.x = PI
+const dialog = document.querySelector('dialog'),
+  tip = document.querySelector('#tip')
+const ray = new T.Raycaster(),
+  floor = new T.Plane(new V(0, 1, 0), 0)
+let path = []
+function go(x, z) {
+  path = route(pos, x, z)
+  if (path.length) {
+    tip.style.opacity = 0
+    goal.position.set(path.at(-1).x, 0.111, path.at(-1).z)
+  }
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !e.isPrimary) return
+  ray.setFromCamera(
+    new T.Vector2((e.clientX / canvas.clientWidth) * 2 - 1, 1 - (e.clientY / canvas.clientHeight) * 2),
+    camera,
+  )
+  const target = ray.ray.intersectPlane(floor, new V())
+  if (target) go(target.x, target.z)
+})
+function walk(dt) {
+  let step = dt * 4.65
+  while (step > 0 && path.length) {
+    const dest = path[0],
+      dx = dest.x - pos.x,
+      dz = dest.z - pos.z,
+      d = Math.hypot(dx, dz)
+    player.root.rotation.y = Math.atan2(dx, dz)
+    if (d <= step) {
+      pos.set(dest.x, 0, dest.z)
+      path.shift()
+      step -= d
+    } else {
+      pos.x += (dx * step) / d
+      pos.z += (dz * step) / d
+      step = 0
+    }
+  }
+  pos.y = pos.x > 8.43 && pos.x < 13.96 && Math.abs(pos.z) < 1.3 ? 0.079 : 0
+  feet.position.copy(pos)
+  feet.position.y += 0.03
+}
+const ghost = paint.clone()
+ghost.transparent = true
+ghost.opacity = 0.105
+function follow() {
+  camera.position.copy(pos)
+  camera.position.y += 0.89
+  camera.position.addScaledVector(dir, 56)
+  camera.lookAt(pos.x, pos.y + 0.89, pos.z)
+  for (const { obj, x, z, rad, height } of props) {
+    const dx = x - pos.x,
+      dz = z - pos.z,
+      b = (dx + dz) * 0.707,
+      w = Math.abs(dx - dz) * 0.707
+    const hidden =
+      b > 0.04 && w < (height > 4 ? Math.max(rad * 1.4, 2.6) : rad + 0.39) && 0.577 * b < height - 0.1
+    obj.children[0].material = hidden ? ghost : paint
+    obj.children[1].visible = !hidden
+    if (obj.children[2]) obj.children[2].visible = !hidden
+  }
+}
+const puff = new T.SphereGeometry(1, 9, 7)
+const wisps = smoke.flatMap((pt) =>
+  Array.from({ length: 4 }, (_, j) => {
+    const o = new T.Mesh(
+      puff,
+      new T.MeshBasicMaterial({ color: 0xfffbe5, transparent: true, depthWrite: false }),
+    )
+    scene.add(o)
+    return { pt, j, o }
+  }),
+)
+let last = performance.now(),
+  t = 0
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000)
+  last = now
+  if (!dialog.open) {
+    walk(dt)
+    t += dt
+  }
+  time.value = t
+  player.animate(t, path.length > 0)
+  motors.forEach((o) => (o.rotation.z = t * 0.38 + 0.37))
+  goal.visible = path.length > 0
+  pointer.position.y = 0.48 + 0.12 * sin(t * 6)
+  for (const { pt, j, o } of wisps) {
+    const a = (t * 0.37 + j / 4) % 1
+    o.position.set(pt.x + a * 0.68, pt.y + a * 1.96, pt.z - a * 0.42)
+    o.scale.setScalar(0.12 + 0.29 * a)
+    o.material.opacity = 0.42 * (1 - a)
+  }
+  follow()
+  renderer.autoClear = true
+  renderer.render(scene, camera)
+  renderer.autoClear = false
+  renderer.clearDepth()
+  renderer.render(actors, camera)
+  requestAnimationFrame(frame)
+}
+controls(villageData, pos, go)
+frame(last)
+document.getElementById('loader').remove()
+if (import.meta.env.DEV)
+  window.game = {
+    renderer,
+    camera,
+    pos,
+    route,
+    go,
+    get path() {
+      return path
+    },
+  }

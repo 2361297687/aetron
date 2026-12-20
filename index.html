@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <link rel="icon" href="data:," />
+    <title>蘑菇村 · Mushroom Village</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #94c84a;
+        font:
+          600 16px 'Microsoft YaHei',
+          sans-serif;
+        color: #fff5d2;
+      }
+      #world {
+        display: block;
+        width: 100vw;
+        height: 100dvh;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      header,
+      nav,
+      #tip {
+        position: fixed;
+        display: flex;
+        align-items: center;
+      }
+      header,
+      nav {
+        top: 24px;
+      }
+      header {
+        left: 32px;
+        pointer-events: none;
+        height: 56px;
+        border-radius: 32px 23px 23px 32px;
+        padding: 0 23px 0 67px;
+      }
+      .wood,
+      button,
+      dialog {
+        background: linear-gradient(#70452c, #46281d);
+        border: 2px solid #49291b;
+        box-shadow:
+          inset 0 0 0 2px #eeb96a,
+          inset 0 0 0 4px #63381f,
+          0 3px 0 #392118,
+          0 5px 9px #32180345;
+        text-shadow: 0 2px #34190f;
+      }
+      #badge {
+        position: absolute;
+        width: 82px;
+        left: -15px;
+        top: -15px;
+        filter: drop-shadow(0 3px 1px #26100666);
+      }
+      h1 {
+        font-size: 21px;
+        letter-spacing: 0.16em;
+        margin: 0 0 2px;
+        text-align: center;
+        line-height: 1.15;
+      }
+      small {
+        display: block;
+        font: bold 9px Georgia;
+        letter-spacing: 1.4px;
+        color: #ffd994;
+      }
+      nav {
+        right: 24px;
+        gap: 12px;
+      }
+      button {
+        cursor: pointer;
+        border-radius: 50%;
+        height: 48px;
+        width: 48px;
+        color: #fff2be;
+        padding: 10px;
+        transition:
+          transform 0.15s,
+          filter 0.15s;
+      }
+      button:hover {
+        filter: brightness(1.18);
+        transform: translateY(-2px);
+      }
+      button:active {
+        transform: translateY(2px);
+      }
+      button svg,
+      #tip svg {
+        width: 100%;
+        height: 100%;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+        filter: drop-shadow(0 2px #351506);
+      }
+      #tip {
+        gap: 10px;
+        bottom: 30px;
+        padding: 10px 21px;
+        left: 50%;
+        transform: translateX(-50%);
+        border: 1px solid #ffe7a3bf;
+        background: #321f13d9;
+        box-shadow: 0 2px 4px #28180540;
+        white-space: nowrap;
+        font-size: 15px;
+        letter-spacing: 2px;
+        border-radius: 25px;
+        pointer-events: none;
+        transition: opacity 0.45s;
+      }
+      #tip svg {
+        width: 21px;
+        height: 23px;
+        color: #ffde8c;
+      }
+      dialog {
+        padding: 15px;
+        border-radius: 25px;
+        color: inherit;
+        text-align: center;
+      }
+      dialog::backdrop {
+        background: #2110036b;
+        backdrop-filter: blur(3px);
+      }
+      dialog h2 {
+        font-size: 20px;
+        margin: 6px 0 12px;
+        letter-spacing: 5px;
+      }
+      dialog button {
+        position: absolute;
+        right: 9px;
+        top: 9px;
+        width: 36px;
+        height: 36px;
+        padding: 7px;
+      }
+      #map {
+        width: min(80vw, 70vh, 540px);
+        height: auto;
+        display: block;
+        border-radius: 12px;
+        cursor: crosshair;
+      }
+      dialog p {
+        margin: 12px 0 4px;
+        font-size: 14px;
+      }
+      @media (max-width: 700px), (max-height: 540px) {
+        header {
+          transform: scale(0.72);
+          transform-origin: top left;
+          top: 15px;
+          left: 18px;
+        }
+        nav {
+          transform: scale(0.78);
+          transform-origin: top right;
+          top: 13px;
+          right: 12px;
+          gap: 8px;
+        }
+        #tip {
+          font-size: 13px;
+          bottom: 14px;
+          padding: 6px 14px;
+        }
+      }
+      #loader {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        background: radial-gradient(circle at 50% 42%, #fffad6, #f9d990);
+        color: #603822;
+        font-size: 18px;
+        letter-spacing: 3px;
+      }
+      #loader svg {
+        width: 115px;
+        position: static;
+        animation: hop 1s ease-in-out infinite alternate;
+      }
+      @keyframes hop {
+        to {
+          transform: translateY(-12px) rotate(-6deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="world" aria-label="蘑菇村，点击地面移动"></canvas>
+    <header class="wood">
+      <svg id="badge" viewBox="0 0 90 90" stroke="#4b261a" stroke-linejoin="round" stroke-width="3">
+        <defs>
+          <linearGradient id="cap" x2="0.35" y2="1">
+            <stop stop-color="#ffcb28" />
+            <stop offset=".55" stop-color="#ff7715" />
+            <stop offset="1" stop-color="#c9330e" />
+          </linearGradient>
+        </defs>
+        <circle cx="44" cy="46" r="37" fill="#ffce71" />
+        <circle cx="44" cy="46" r="32" fill="#8fca43" />
+        <path fill="#539831" d="M45 75Q11 86 6 54Q20 54 29 60Q66 38 82 53Q73 84 45 75Z" />
+        <g transform="rotate(-10,44,42)">
+          <path fill="#fff1be" d="M30 40Q15 74 44 73T57 40" />
+          <ellipse cx="44" cy="39" rx="34" ry="10" fill="#a94816" />
+          <path
+            fill="url(#cap)"
+            d="M9 40C7 28 24 9 43 8S80 29 79 40Q76 48 61 42Q46 36 25 43Q11 47 9 40Z"
+          />
+          <g fill="#fff0a0" stroke="none">
+            <ellipse cx="22" cy="32" rx="5" ry="4" />
+            <ellipse cx="42" cy="22" rx="10" ry="7" />
+            <ellipse cx="66" cy="32" rx="5" ry="4" />
+          </g>
+          <path stroke-width="4" stroke-linecap="round" d="M37 53v4m14-4v4" />
+          <path fill="none" stroke-width="2" d="M41 60q3 4 6 0" />
+        </g>
+        <path d="M68 56l3 8 9 2-8 4-2 8-4-8-8-2 8-4Z" fill="#fff5ab" stroke-width="2" />
+      </svg>
+      <div>
+        <h1>蘑菇村</h1>
+        <small>MUSHROOM VILLAGE</small>
+      </div>
+    </header>
+    <nav>
+      <button id="music" title="开启音乐" aria-label="开启音乐">
+        <svg viewBox="0 0 24 24">
+          <path d="M9 17V5l12-2v12M9 9l12-2" />
+          <g fill="currentColor">
+            <ellipse cx="6" cy="18" rx="3" ry="2.5" />
+            <ellipse cx="18" cy="16" rx="3" ry="2.5" />
+          </g>
+          <path id="mute" d="M2 2l20 20" stroke="#ff9969" stroke-width="3" />
+        </svg>
+      </button>
+      <button id="atlas" title="村庄地图" aria-label="村庄地图">
+        <svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17" /></svg>
+      </button>
+      <button id="full" title="全屏" aria-label="全屏">
+        <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></svg>
+      </button>
+    </nav>
+    <div id="tip">
+      <svg viewBox="0 0 24 24">
+        <rect x="5" y="2" width="14" height="20" rx="7" />
+        <path d="M12 3v7H6" fill="currentColor" /></svg
+      ><span>点击地面移动</span>
+    </div>
+    <dialog>
+      <h2>蘑菇村地图</h2>
+      <button title="关闭" aria-label="关闭">
+        <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5" /></svg></button
+      ><canvas width="1080" height="900" id="map"></canvas>
+      <p>点击地图，自动寻路前往</p>
+    </dialog>
+    <div id="loader"><p>正在进入蘑菇村…</p></div>
+    <script>
+      const emblem = document.querySelector('#badge').cloneNode(true)
+      emblem.removeAttribute('id')
+      document.getElementById('loader').prepend(emblem)
+    </script>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
