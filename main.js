@@ -1,6 +1,7 @@
 import { controls, showArea } from './ui.js'
 import * as T from 'three'
 import { hills } from './map/hills.js'
+import { minimap } from './map/minimap.js'
 import { portal } from './map/portal.js'
 import { villageGate, touchesGate } from './map/gates.js'
 import { bounds, bridgeAt } from './map/layout.js'
@@ -141,7 +142,7 @@ canvas.addEventListener('pointerdown', (e) => {
     ),
     camera,
   )
-  if (area.portal.hit(ray.ray)) return go(area.gate.x, area.gate.z)
+  if (area.portal.hit(ray)) return go(area.gate.x, area.gate.z)
   const target = area.ground
     ? ray.intersectObject(area.ground, false)[0]?.point
     : ray.ray.intersectPlane(floor, new V())
@@ -208,6 +209,16 @@ const wisps = smoke.flatMap((pt) =>
     return { pt, j, o }
   }),
 )
+const track = minimap(document.getElementById('minimap'))
+const gateName = document.getElementById('gateName')
+const screenPoint = new T.Vector3()
+function updateHud() {
+  track(area, pos, player.root.rotation.y, path)
+  screenPoint.copy(area.portal.label).project(camera)
+  const x = (1 + screenPoint.x) * canvas.clientWidth * 0.5
+  const y = (1 - screenPoint.y) * canvas.clientHeight * 0.5
+  gateName.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
+}
 const isRunning = controls(() => area, pos, go)
 let run = 0,
   last = performance.now(),
@@ -239,6 +250,7 @@ function frame(now) {
   renderer.autoClear = false
   renderer.clearDepth()
   renderer.render(actors, camera)
+  updateHud()
   requestAnimationFrame(frame)
 }
 frame(last)

@@ -82,7 +82,66 @@
       }
       nav {
         right: 24px;
-        gap: 12px;
+        display: grid;
+        grid-template-rows: 48px 48px;
+        gap: 10px;
+        align-content: start;
+        pointer-events: none;
+      }
+      nav button {
+        pointer-events: auto;
+      }
+      #atlas {
+        --size: clamp(152px, 22vh, 186px);
+        position: relative;
+        grid-column: 2;
+        grid-row: 1 / 3;
+        align-self: start;
+        width: var(--size);
+        height: var(--size);
+        padding: 7px;
+        background: linear-gradient(#985329, #432517);
+      }
+      #minimap {
+        display: block;
+        border-radius: 50%;
+        width: 100%;
+        height: 100%;
+        box-shadow: 0 0 0 1px #ffe0a0, inset 0 0 9px #422009;
+      }
+      #atlas span {
+        position: absolute;
+        bottom: 0;
+        right: 0;
+        width: 40px;
+        height: 40px;
+        padding: 7px;
+        border-radius: 50%;
+      }
+      #atlas::before {
+        content: "N";
+        position: absolute;
+        top: 7%;
+        right: 7%;
+        border: 2px solid #704123;
+        background: #a2351b;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 1px #ffcf79;
+        width: 21px;
+        color: #fff3bf;
+        font: bold 15px/21px Georgia, serif;
+      }
+      #gateName {
+        position: fixed;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+        font: 900 clamp(13px, 3.05vh, 32px)/1.1 sans-serif;
+        white-space: nowrap;
+        color: #319dff;
+        -webkit-text-stroke: .23em white;
+        paint-order: stroke fill;
+        filter: drop-shadow(0 1px 1px #105ab7) drop-shadow(0 0 2px #177ef6);
       }
       button {
         cursor: pointer;
@@ -223,6 +282,24 @@
           padding: 6px 14px;
         }
       }
+      @media (max-width: 440px) {
+        nav {
+          grid-template-rows: 48px auto;
+          grid-template-columns: 48px 48px;
+          justify-content: end;
+          column-gap: 12px;
+        }
+        #atlas {
+          grid-column: 1 / 3;
+          grid-row: 2;
+          justify-self: end;
+          --size: 144px;
+        }
+        dialog h2 {font-size: 17px;letter-spacing: 2px}
+      }
+      @media (max-height: 440px) {
+        #atlas {--size: 133px}
+      }
       @media (max-width: 380px) {
         header h1 {font-size:17px;letter-spacing:1px}
         header small {letter-spacing:.5px}
@@ -255,6 +332,7 @@
   </head>
   <body>
     <canvas id="world" aria-label="射手村，点击地面移动"></canvas>
+    <span id="gateName" aria-hidden="true">传送口</span>
     <header class="wood">
       <svg id="badge" viewBox="0 0 90 90" stroke="#4b261a" stroke-linejoin="round" stroke-width="3">
         <defs>
@@ -300,8 +378,11 @@
           <path id="mute" d="M2 2l20 20" stroke="#ff9969" stroke-width="3" />
         </svg>
       </button>
-      <button id="atlas" title="村庄地图" aria-label="村庄地图">
-        <svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17" /></svg>
+      <button id="atlas" title="打开射手村地图" aria-label="打开射手村地图" aria-haspopup="dialog">
+        <canvas width="384" height="384" id="minimap" aria-hidden="true"></canvas>
+        <span class="wood">
+          <svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17" /></svg>
+        </span>
       </button>
       <button id="full" title="全屏" aria-label="全屏">
         <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></svg>

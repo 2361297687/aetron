@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import * as T from 'three'
+import { portal } from './portal.js'
 import { navigation } from './navigation.js'
 import { hillBounds, hillsideOpen, hillHeight, edge, ridges, toWorld } from './hill-layout.js'
 import { touchesGate, gateRadius, villageGate, hillGate } from './gates.js'
@@ -58,5 +60,37 @@ test('paths from the hillside entrance reach the summit and the return portal', 
       last = point
     }
     assert.deepEqual(last, goal)
+  }
+})
+
+test('both portals have a pickable 3D volume and animated, untextured geometry', () => {
+  for (const gate of [villageGate, hillGate]) {
+    const parent = new T.Group()
+    const effect = portal(parent, gate, 0)
+    effect.update(0)
+    parent.updateMatrixWorld(true)
+    let diamonds
+    parent.traverse((o) => {
+      assert.ok(!o.isSprite)
+      if (!o.isMesh) return
+      assert.ok(!o.material.map)
+      assert.ok(o.geometry.type !== 'PlaneGeometry')
+      if (o.isInstancedMesh) diamonds = o
+    })
+    assert.ok(diamonds)
+    const initial = diamonds.instanceMatrix.array.slice()
+    effect.update(0.46)
+    assert.notDeepEqual(diamonds.instanceMatrix.array, initial)
+    for (const side of [1, -1]) {
+      const ray = new T.Raycaster(
+        new T.Vector3(gate.x + side * 5, 1, gate.z),
+        new T.Vector3(-side, 0, 0),
+      )
+      assert.equal(effect.hit(ray), true)
+      ray.ray.origin.z += 2
+      assert.equal(effect.hit(ray), false)
+    }
+    const top = new T.Raycaster(new T.Vector3(gate.x, 6, gate.z), new T.Vector3(0, -1, 0))
+    assert.equal(effect.hit(top), true)
   }
 })

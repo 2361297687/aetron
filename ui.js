@@ -1,5 +1,4 @@
-import { trail } from './map/hill-layout.js'
-import { leftBank, rightBank, crossings, lanes, laneX, laneZ } from './map/layout.js'
+import { drawTerrain } from './map/minimap.js'
 
 export function showArea({ name, subtitle, ground }) {
   document.title = name + ' · ' + subtitle
@@ -10,7 +9,7 @@ export function showArea({ name, subtitle, ground }) {
     ? '点击地图自动寻路 · 光圈可返回射手村'
     : '点击地图自动寻路 · 点房屋前往门口'
   const atlas = document.getElementById('atlas')
-  atlas.title = atlas.ariaLabel = name + '地图'
+  atlas.title = atlas.ariaLabel = '打开' + name + '地图'
   document.getElementById('world').ariaLabel = name + '，点击地面移动'
 }
 export function controls(current, player, go) {
@@ -20,7 +19,7 @@ export function controls(current, player, go) {
     ctx = map.getContext('2d')
   let unit, ox, oz, lots, gateLabelWidth
   function drawMap() {
-    const { bounds, houses, props, gate, ground, height, walkable } = current()
+    const { bounds, houses, gate } = current()
     const { west, east, north, south } = bounds
     unit = Math.min((map.width - 72) / (east - west), (map.height - 72) / (south - north))
     ox = map.width / 2 - (unit * (west + east)) / 2
@@ -42,63 +41,7 @@ export function controls(current, player, go) {
     c.beginPath()
     c.roundRect(west, north, east - west, south - north, 0.66)
     c.clip()
-    c.fillStyle = '#9bca49'
-    c.fill()
-    for (let i = 0; i < 900; i++) {
-      const x = (Math.sin(151.4 * i) * (east - west)) / 2 + (east + west) / 2,
-        z = (Math.cos(35 * i) * (south - north)) / 2 + (north + south) / 2
-      circle(x, z, 0.57, '#d3e65555')
-    }
-    if (ground) {
-      for (let z = north; z < south; z += 0.25)
-        for (let x = west; x < east; x += 0.25) {
-          const d = trail((x - z) * Math.SQRT1_2, (x + z) * Math.SQRT1_2)
-          c.fillStyle = !walkable(x, z)
-            ? '#976036'
-            : d < 1.07
-              ? '#ffe395'
-              : height(x, z) > 3.4
-                ? '#acd34a'
-                : height(x, z) > 1.1
-                  ? '#92c346'
-                  : '#7bb239'
-          c.fillRect(x, z, 0.28, 0.28)
-        }
-    } else {
-      c.lineWidth = 2.97
-      c.strokeStyle = '#ffde8a'
-      for (const x of lanes) {
-        c.beginPath()
-        for (let z = north; z <= south; z++) c.lineTo(laneX(x, z), z)
-        c.stroke()
-      }
-      for (const z of crossings) {
-        c.beginPath()
-        for (let x = west; x <= east; x++) c.lineTo(x, laneZ(x, z))
-        c.stroke()
-      }
-      c.fillStyle = '#38baf0'
-      c.fillRect(leftBank, north, rightBank - leftBank, south - north)
-      for (const z of crossings) {
-        c.fillStyle = '#a76535'
-        c.fillRect(leftBank - 0.5, z - 1.42, rightBank - leftBank + 1, 2.84)
-        c.fillStyle = '#e6aa61'
-        for (let j = 0; j < 11; j++) c.fillRect(leftBank - 0.4 + j * 0.5, z - 1.2, 0.39, 2.4)
-      }
-    }
-    for (const { x, z, height, rad } of props) {
-      if (height < 3 || rad > 1) continue
-      circle(x, z, 0.98, '#43782c')
-      circle(x, z - 0.24, 0.86, '#74ab28')
-      circle(x - 0.29, z - 0.57, 0.43, '#a1d640')
-    }
-    for (const { x, z, type, label } of lots) {
-      const radius = label ? 2.29 : 1.61
-      circle(x, z + 0.22, radius + 0.12, '#78391b')
-      circle(x, z, radius, ['#ff7815', '#ffca21', '#e84024', '#c2be0f'][type])
-      circle(x - 0.29 * radius, z - 0.36 * radius, 0.29 * radius, '#fff0a0')
-      circle(x + 0.45 * radius, z - 0.2 * radius, 0.17 * radius, '#fff0a0')
-    }
+    drawTerrain(c, current())
     c.restore()
     c.font = 'bold 29px sans-serif'
     c.lineWidth = 7
