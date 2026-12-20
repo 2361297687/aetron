@@ -1,5 +1,20 @@
 import * as T from 'three'
-import { TAU, PI, cos, sin, group, ball, cyl, shape, rand, r, pick } from '../art.js'
+import {
+  TAU,
+  PI,
+  cos,
+  sin,
+  group,
+  ball,
+  box,
+  rod,
+  sqrt,
+  cyl,
+  shape,
+  rand,
+  r,
+  pick,
+} from '../art.js'
 const cream = 0xffe6b9
 export const caps = [
   [0x882413, 0xdc390d, 0xf85a0a, 0xff7811, 0xff9620, 0xffcc37],
@@ -59,3 +74,77 @@ blade.setAttribute(
 )
 blade.setIndex([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4])
 blade.computeVertexNormals()
+
+export function tree(p) {
+  cyl(p, 0xffffdb, 0, 1.63, 0, 0.147, 0.35, 3.27, 11, 0.021)
+  for (let j = 0; j < 8; j++)
+    box(p, 0x86673f, 0, rand(0.2, 2.6), 0.253, rand(0.16, 0.32), 0.035, 0.056)
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.1
+    rod(
+      p,
+      0xfff9e4,
+      [0, 1.14 + i * 0.4, 0],
+      [sin(a) * 0.99, 3, cos(a) * 0.99],
+      0.18,
+      0.075,
+      8,
+      0.014,
+    )
+  }
+  crown(p, 0, 3.73, 0, 1.94)
+}
+const puff = new T.DodecahedronGeometry(1, 0)
+puff.setIndex(Array.from({ length: puff.attributes.position.count }, (_, i) => i))
+export function crown(p, x, y, z, h) {
+  const levels = [0x165927, 0x287c22, 0x4da322, 0x7cbd20, 0x9dd22e]
+  const count = h > 1 ? 16 : 7
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.41,
+      k = i / count,
+      R = sqrt(1 - k * k) * 0.648,
+      t = h * rand(0.38, 0.59)
+    const o = shape(
+      p,
+      puff,
+      (v) => levels[Math.max(0, Math.min(4, Math.floor((v.y * 0.52 + k) * 3.5 + 0.58)))],
+      x + h * R * cos(a),
+      y + h * (k - 0.4),
+      z + h * R * sin(a),
+      t,
+      t,
+      t,
+      0.009,
+    )
+    o.rotation.y = a
+  }
+  for (let j = 0; j < (h > 1 ? 94 : 0); j++) {
+    const a = r() * TAU,
+      k = r(),
+      R = sqrt(1 - k * k) * (0.865 + 0.25 * r())
+    const xx = x + h * R * cos(a),
+      zz = z + h * R * sin(a),
+      yy = y + h * (k - 0.34)
+    if (h > 1) {
+      const tone = levels[Math.floor(k * 3.94) + 1]
+      const cl = shape(p, puff, tone, xx, yy, zz, 0.166 * h, 0.147 * h, 0.194 * h)
+      cl.rotation.y = a
+      for (let f = 0; f < 3; f++) {
+        const x1 = xx + rand(-0.26, 0.26),
+          z1 = zz + rand(-0.19, 0.19)
+        const l = shape(
+          p,
+          blade,
+          levels[Math.min(4, Math.floor(k * 4) + pick([1, 2]))],
+          x1,
+          yy + 0.18,
+          z1,
+          0.17,
+          0.14,
+          0.15,
+        )
+        l.rotation.set(-0.78, rand(-1.3, 1.3), rand(-3, 3))
+      }
+    }
+  }
+}

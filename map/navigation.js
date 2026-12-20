@@ -1,7 +1,7 @@
-import { bounds, clearOfRiver } from './layout.js'
+import { bounds as villageBounds, clearOfRiver } from './layout.js'
 // Quarter-unit clearance grid. Find the nearest reachable cell even for
 // clicks on roofs, water or the far side of a closed fence.
-export function navigation(blocks) {
+export function navigation(blocks, bounds = villageBounds, walkable = clearOfRiver) {
   const { west, east, north, south } = bounds
   const w = (east - west) * 4 + 1,
     h = (south - north) * 4 + 1,
@@ -10,7 +10,7 @@ export function navigation(blocks) {
   const px = (i) => (i % w) / 4 + west,
     pz = (i) => ((i / w) | 0) / 4 + north
   const index = (x, z) => Math.round((x - west) * 4) + Math.round((z - north) * 4) * w
-  for (let i = 0; i < n; i++) grid[i] = clearOfRiver(px(i), pz(i))
+  for (let i = 0; i < n; i++) grid[i] = walkable(px(i), pz(i))
   // Rasterize each obstacle locally instead of scanning every prop for each cell.
   for (const { x, z, rad } of blocks) {
     const clearance = rad + 0.32

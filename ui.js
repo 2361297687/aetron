@@ -1,17 +1,31 @@
-import { bounds, leftBank, rightBank, crossings, lanes, laneX, laneZ } from './map/layout.js'
+import { trail } from './map/hill-layout.js'
+import { leftBank, rightBank, crossings, lanes, laneX, laneZ } from './map/layout.js'
 
-export function controls({ houses, props }, player, go) {
+export function showArea({ name, subtitle, ground }) {
+  document.title = name + ' · ' + subtitle
+  document.querySelector('header h1').textContent = name
+  document.querySelector('header small').textContent = subtitle
+  document.querySelector('dialog h2').textContent = name + '地图'
+  document.querySelector('dialog p').textContent = ground
+    ? '点击地图自动寻路 · 光圈可返回射手村'
+    : '点击地图自动寻路 · 点房屋前往门口'
+  const atlas = document.getElementById('atlas')
+  atlas.title = atlas.ariaLabel = name + '地图'
+  document.getElementById('world').ariaLabel = name + '，点击地面移动'
+}
+export function controls(current, player, go) {
   const $ = (id) => document.getElementById(id),
     map = $('map'),
     dialog = document.querySelector('dialog'),
     ctx = map.getContext('2d')
-  const { west, east, north, south } = bounds
-  const unit = (map.width - 72) / (east - west)
-  const ox = map.width / 2 - (unit * (west + east)) / 2,
-    oz = map.height / 2 - (unit * (north + south)) / 2
-  const within = (x, z) => x >= west && x <= east && z >= north && z <= south
-  const lots = houses.filter(({ x, z }) => within(x, z))
+  let unit, ox, oz, lots, gateLabelWidth
   function drawMap() {
+    const { bounds, houses, props, gate, ground, height, walkable } = current()
+    const { west, east, north, south } = bounds
+    unit = Math.min((map.width - 72) / (east - west), (map.height - 72) / (south - north))
+    ox = map.width / 2 - (unit * (west + east)) / 2
+    oz = map.height / 2 - (unit * (north + south)) / 2
+    lots = houses.filter(({ x, z }) => x >= west && x <= east && z >= north && z <= south)
     const c = ctx
     const circle = (x, z, r, col) => {
       c.beginPath()
@@ -35,25 +49,42 @@ export function controls({ houses, props }, player, go) {
         z = (Math.cos(35 * i) * (south - north)) / 2 + (north + south) / 2
       circle(x, z, 0.57, '#d3e65555')
     }
-    c.lineWidth = 2.97
-    c.strokeStyle = '#ffde8a'
-    for (const x of lanes) {
-      c.beginPath()
-      for (let z = north; z <= south; z++) c.lineTo(laneX(x, z), z)
-      c.stroke()
-    }
-    for (const z of crossings) {
-      c.beginPath()
-      for (let x = west; x <= east; x++) c.lineTo(x, laneZ(x, z))
-      c.stroke()
-    }
-    c.fillStyle = '#38baf0'
-    c.fillRect(leftBank, north, rightBank - leftBank, south - north)
-    for (const z of crossings) {
-      c.fillStyle = '#a76535'
-      c.fillRect(leftBank - 0.5, z - 1.42, rightBank - leftBank + 1, 2.84)
-      c.fillStyle = '#e6aa61'
-      for (let j = 0; j < 11; j++) c.fillRect(leftBank - 0.4 + j * 0.5, z - 1.2, 0.39, 2.4)
+    if (ground) {
+      for (let z = north; z < south; z += 0.25)
+        for (let x = west; x < east; x += 0.25) {
+          const d = trail((x - z) * Math.SQRT1_2, (x + z) * Math.SQRT1_2)
+          c.fillStyle = !walkable(x, z)
+            ? '#976036'
+            : d < 1.07
+              ? '#ffe395'
+              : height(x, z) > 3.4
+                ? '#acd34a'
+                : height(x, z) > 1.1
+                  ? '#92c346'
+                  : '#7bb239'
+          c.fillRect(x, z, 0.28, 0.28)
+        }
+    } else {
+      c.lineWidth = 2.97
+      c.strokeStyle = '#ffde8a'
+      for (const x of lanes) {
+        c.beginPath()
+        for (let z = north; z <= south; z++) c.lineTo(laneX(x, z), z)
+        c.stroke()
+      }
+      for (const z of crossings) {
+        c.beginPath()
+        for (let x = west; x <= east; x++) c.lineTo(x, laneZ(x, z))
+        c.stroke()
+      }
+      c.fillStyle = '#38baf0'
+      c.fillRect(leftBank, north, rightBank - leftBank, south - north)
+      for (const z of crossings) {
+        c.fillStyle = '#a76535'
+        c.fillRect(leftBank - 0.5, z - 1.42, rightBank - leftBank + 1, 2.84)
+        c.fillStyle = '#e6aa61'
+        for (let j = 0; j < 11; j++) c.fillRect(leftBank - 0.4 + j * 0.5, z - 1.2, 0.39, 2.4)
+      }
     }
     for (const { x, z, height, rad } of props) {
       if (height < 3 || rad > 1) continue
@@ -80,6 +111,18 @@ export function controls({ houses, props }, player, go) {
       c.strokeText(label, ox + x * unit, oz + z * unit + 12)
       c.fillText(label, ox + x * unit, oz + z * unit + 12)
     }
+    const gx = ox + gate.x * unit,
+      gz = oz + gate.z * unit
+    circle(gx, gz, 26, '#20528a')
+    circle(gx, gz, 22, '#ffffff')
+    circle(gx, gz, 18, '#28b5fc')
+    circle(gx, gz, 9, '#edffff')
+    c.strokeStyle = '#235386'
+    c.fillStyle = '#ffffff'
+    c.textAlign = 'left'
+    gateLabelWidth = c.measureText(gate.destination).width
+    c.strokeText(gate.destination, gx + 35, gz + 10)
+    c.fillText(gate.destination, gx + 35, gz + 10)
     const u = ox + player.x * unit,
       v = oz + player.z * unit
     circle(u, v, 23, '#4a2655')
@@ -99,6 +142,11 @@ export function controls({ houses, props }, player, go) {
     dialog.close()
     const x = (((e.clientX - rect.left) * map.width) / rect.width - ox) / unit
     const z = (((e.clientY - rect.top) * map.height) / rect.height - oz) / unit
+    const { gate } = current()
+    const dx = (x - gate.x) * unit,
+      dz = (z - gate.z) * unit
+    if (Math.hypot(dx, dz) < 36 || (dx >= 26 && dx < gateLabelWidth + 45 && Math.abs(dz) < 21))
+      return go(gate.x, gate.z)
     const house = lots.find((h) => Math.hypot(h.x - x, h.z - z) < 2.2)
     if (house) go(...house.door)
     else go(x, z)

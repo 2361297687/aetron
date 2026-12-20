@@ -1,6 +1,9 @@
-import { controls } from './ui.js'
+import { controls, showArea } from './ui.js'
 import * as T from 'three'
-import { bridgeAt } from './map/layout.js'
+import { hills } from './map/hills.js'
+import { portal } from './map/portal.js'
+import { villageGate, touchesGate } from './map/gates.js'
+import { bounds, bridgeAt } from './map/layout.js'
 import { village } from './map/village.js'
 import { hero, moveSpeed } from './character/player.js'
 import { navigation } from './map/navigation.js'
@@ -23,9 +26,26 @@ sun.shadow.mapSize.set(4096, 4096)
 sun.shadow.normalBias = 0.029
 sun.shadow.bias = -0.00021
 sun.castShadow = true
-const villageData = village(scene)
-const { time, motors, props, blocks, smoke } = villageData
-const route = navigation(blocks)
+function prepare(data) {
+  const { gate, height, root, blocks, bounds, walkable } = data
+  data.portal = portal(root, gate, height(gate.x, gate.z))
+  data.route = navigation(blocks, bounds, walkable)
+  return data
+}
+const villageRoot = group(scene)
+const villageData = prepare({
+  ...village(villageRoot),
+  root: villageRoot,
+  bounds,
+  height: (x, z) => (bridgeAt(x, z) ? 0.079 : 0),
+  gate: villageGate,
+  spawn: [0, 21],
+  name: '射手村',
+  subtitle: 'ARCHER VILLAGE',
+})
+const { time, motors, smoke } = villageData
+let area = villageData,
+  hillData
 // Keep the player legible even behind a fence, an eave, or a canopy.
 const actors = new T.Scene()
 actors.add(scene.children[0].clone())
@@ -84,11 +104,32 @@ const dialog = document.querySelector('dialog'),
 const ray = new T.Raycaster(),
   floor = new T.Plane(new V(0, 1, 0), 0)
 let path = []
+function transfer() {
+  if (!hillData) hillData = prepare(hills(group(scene)))
+  area.root.visible = false
+  area = area === villageData ? hillData : villageData
+  area.root.visible = true
+  renderer.shadowMap.needsUpdate = true
+  path = []
+  const [x, z] = area.spawn
+  pos.set(x, area.height(x, z), z)
+  player.root.rotation.y = Math.PI
+  showArea(area)
+}
+function align(marker, x, z, lift) {
+  const h = area.height
+  marker.position.set(x, h(x, z) + lift, z)
+  if (!area.ground) marker.rotation.set(0, 0, 0)
+  else {
+    const up = new V(h(x - 0.2, z) - h(x + 0.2, z), 0.4, h(x, z - 0.2) - h(x, z + 0.2)).normalize()
+    marker.quaternion.setFromUnitVectors(new V(0, 1, 0), up)
+  }
+}
 function go(x, z) {
-  path = route(pos, x, z)
+  path = area.route(pos, x, z)
   if (path.length) {
     tip.style.opacity = 0
-    goal.position.set(path.at(-1).x, 0.111, path.at(-1).z)
+    align(goal, path.at(-1).x, path.at(-1).z, 0.075)
   }
 }
 canvas.addEventListener('pointerdown', (e) => {
@@ -100,12 +141,17 @@ canvas.addEventListener('pointerdown', (e) => {
     ),
     camera,
   )
-  const target = ray.ray.intersectPlane(floor, new V())
+  if (area.portal.hit(ray.ray)) return go(area.gate.x, area.gate.z)
+  const target = area.ground
+    ? ray.intersectObject(area.ground, false)[0]?.point
+    : ray.ray.intersectPlane(floor, new V())
   if (target) go(target.x, target.z)
 })
 function travel(distance) {
   let step = distance
   while (step > 0 && path.length) {
+    const x = pos.x,
+      z = pos.z
     const dest = path[0],
       dx = dest.x - pos.x,
       dz = dest.z - pos.z,
@@ -120,10 +166,13 @@ function travel(distance) {
       pos.z += (dz * step) / d
       step = 0
     }
+    if (touchesGate(area.gate, x, z, pos.x, pos.z)) {
+      transfer()
+      break
+    }
   }
-  pos.y = bridgeAt(pos.x, pos.z) ? 0.079 : 0
-  feet.position.copy(pos)
-  feet.position.y += 0.03
+  pos.y = area.height(pos.x, pos.z)
+  align(feet, pos.x, pos.z, 0.034)
   return distance - step
 }
 const ghost = paint.clone()
@@ -134,7 +183,7 @@ function follow() {
   camera.position.y += 0.89
   camera.position.addScaledVector(dir, 56)
   camera.lookAt(pos.x, pos.y + 0.89, pos.z)
-  for (const { obj, x, z, rad, height } of props) {
+  for (const { obj, x, z, rad, height, base = 0 } of area.props) {
     const dx = x - pos.x,
       dz = z - pos.z,
       b = (dx + dz) * 0.707,
@@ -142,7 +191,7 @@ function follow() {
     const hidden =
       b > 0.04 &&
       w < (height > 4 ? Math.max(rad * 1.4, 2.6) : rad + 0.39) &&
-      0.577 * b < height - 0.1
+      0.577 * b < height + base - pos.y - 0.1
     obj.children[0].material = hidden ? ghost : paint
     obj.children[1].visible = !hidden
     if (obj.children[2]) obj.children[2].visible = !hidden
@@ -155,11 +204,11 @@ const wisps = smoke.flatMap((pt) =>
       puff,
       new T.MeshBasicMaterial({ color: 0xfffbe5, transparent: true, depthWrite: false }),
     )
-    scene.add(o)
+    villageRoot.add(o)
     return { pt, j, o }
   }),
 )
-const isRunning = controls(villageData, pos, go)
+const isRunning = controls(() => area, pos, go)
 let run = 0,
   last = performance.now(),
   t = 0
@@ -172,6 +221,7 @@ function frame(now) {
     travelled = travel(dt * moveSpeed(run))
     t += dt
   }
+  area.portal.update(t)
   time.value = t
   player.animate(t, path.length > 0, travelled, run)
   motors.forEach((o) => (o.rotation.z = t * 0.38 + 0.37))
@@ -198,7 +248,12 @@ if (import.meta.env.DEV)
     renderer,
     camera,
     pos,
-    route,
+    get route() {
+      return area.route
+    },
+    get area() {
+      return area
+    },
     go,
     get path() {
       return path

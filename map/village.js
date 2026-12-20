@@ -1,11 +1,9 @@
-import * as T from 'three'
 import {
   PI,
   TAU,
   V,
   sin,
   cos,
-  sqrt,
   r,
   rand,
   pick,
@@ -18,9 +16,10 @@ import {
   tube,
   shape,
 } from '../art.js'
+import { villageGate } from './gates.js'
 import { ao, bridge, ground } from './terrain.js'
 import { bounds, leftBank, rightBank, road } from './layout.js'
-import { tuft, shroom, blade } from './garden.js'
+import { tuft, shroom, blade, tree, crown } from './garden.js'
 import { house, cottage, tower, lodge } from './buildings.js'
 const oak = 0x9b5227,
   dark = 0x592c20,
@@ -138,79 +137,6 @@ function cow(p) {
     0.042,
   )
   ball(p, dark, 0.209, 0.47, -1.18, 0.09, 0.15, 0.09)
-}
-function tree(p) {
-  cyl(p, 0xffffdb, 0, 1.63, 0, 0.147, 0.35, 3.27, 11, 0.021)
-  for (let j = 0; j < 8; j++)
-    box(p, 0x86673f, 0, rand(0.2, 2.6), 0.253, rand(0.16, 0.32), 0.035, 0.056)
-  for (let i = 0; i < 3; i++) {
-    const a = i * 2.1
-    rod(
-      p,
-      0xfff9e4,
-      [0, 1.14 + i * 0.4, 0],
-      [sin(a) * 0.99, 3, cos(a) * 0.99],
-      0.18,
-      0.075,
-      8,
-      0.014,
-    )
-  }
-  crown(p, 0, 3.73, 0, 1.94)
-}
-const puff = new T.DodecahedronGeometry(1, 0)
-puff.setIndex(Array.from({ length: puff.attributes.position.count }, (_, i) => i))
-function crown(p, x, y, z, h) {
-  const levels = [0x165927, 0x287c22, 0x4da322, 0x7cbd20, 0x9dd22e]
-  const count = h > 1 ? 16 : 7
-  for (let i = 0; i < count; i++) {
-    const a = i * 2.41,
-      k = i / count,
-      R = sqrt(1 - k * k) * 0.648,
-      t = h * rand(0.38, 0.59)
-    const o = shape(
-      p,
-      puff,
-      (v) => levels[Math.max(0, Math.min(4, Math.floor((v.y * 0.52 + k) * 3.5 + 0.58)))],
-      x + h * R * cos(a),
-      y + h * (k - 0.4),
-      z + h * R * sin(a),
-      t,
-      t,
-      t,
-      0.009,
-    )
-    o.rotation.y = a
-  }
-  for (let j = 0; j < (h > 1 ? 94 : 0); j++) {
-    const a = r() * TAU,
-      k = r(),
-      R = sqrt(1 - k * k) * (0.865 + 0.25 * r())
-    const xx = x + h * R * cos(a),
-      zz = z + h * R * sin(a),
-      yy = y + h * (k - 0.34)
-    if (h > 1) {
-      const tone = levels[Math.floor(k * 3.94) + 1]
-      const cl = shape(p, puff, tone, xx, yy, zz, 0.166 * h, 0.147 * h, 0.194 * h)
-      cl.rotation.y = a
-      for (let f = 0; f < 3; f++) {
-        const x1 = xx + rand(-0.26, 0.26),
-          z1 = zz + rand(-0.19, 0.19)
-        const l = shape(
-          p,
-          blade,
-          levels[Math.min(4, Math.floor(k * 4) + pick([1, 2]))],
-          x1,
-          yy + 0.18,
-          z1,
-          0.17,
-          0.14,
-          0.15,
-        )
-        l.rotation.set(-0.78, rand(-1.3, 1.3), rand(-3, 3))
-      }
-    }
-  }
 }
 export function village(scene) {
   const blocks = [],
@@ -424,6 +350,10 @@ export function village(scene) {
     trees.push(bake(birch, null))
   }
   function birch(x, z, k) {
+    // Keep the foreground canopy below the portal in the fixed camera view.
+    const dx = x - villageGate.x,
+      dz = z - villageGate.z
+    if (dx + dz > 0 && dx + dz < 15 && Math.abs(dx - dz) < 5) k = Math.min(k, 0.52)
     const obj = pick(trees).clone()
     obj.position.set(x, 0, z)
     obj.rotation.y = r() * TAU
