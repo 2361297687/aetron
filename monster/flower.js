@@ -133,7 +133,21 @@ export function flowerView(parent, model, monster, index) {
   footing.add(shadow, ring)
   const up = new T.Vector3(0, 1, 0),
     normal = new T.Vector3()
+  const stars = group(root, 0, 1.79, 0)
+  const glint = new T.OctahedronGeometry(1)
+  const gleam = new T.MeshBasicMaterial({ color: 0xffdc38 })
+  for (let j = 0; j < 3; j++) {
+    const a = (j * TAU) / 3
+    const sparkle = group(stars, 0.62 * sin(a), 0.12 * sin(2 * a), 0.62 * cos(a))
+    for (let i = 0; i < 2; i++) {
+      const point = new T.Mesh(glint, gleam)
+      point.scale.set(0.055, 0.16, 0.055)
+      point.rotation.z = (i * PI) / 2
+      sparkle.add(point)
+    }
+  }
   const rest = PI / 4 + sin(index * 2.1 - 0.61) * 0.39
+  let lastTime = 0
   function animate(t, selected, height) {
     const m = monster
     const { x, z, hit, state } = m
@@ -148,16 +162,42 @@ export function flowerView(parent, model, monster, index) {
     ring.visible = selected
     ring.scale.setScalar(1 + 0.046 * sin(6 * t))
     const idle = state === 'idle'
-    const attack = state === 'aggro' ? Math.max(0, (m.cooldown - 1.09) / 0.29) : 0
-    const bounce = idle ? 0 : Math.abs(sin(t * 7.3 + index))
-    const breath = idle ? 0.039 * sin(t * 3.57 + index * 1.9) : 0.12 * (bounce - 0.5)
-    const recoil = sin((PI * hit) / 0.36)
+    const roaming = idle && m.waypoint
+    const stunned = m.stun > 0
+    stars.visible = stunned
+    stars.rotation.y = t * 7.5
+    stars.scale.setScalar(Math.min(1, m.stun * 12))
+    const attack = !stunned && state === 'aggro' ? Math.max(0, (m.cooldown - 1.09) / 0.29) : 0
+    const bounce = stunned
+      ? 0
+      : roaming
+        ? 0.48 * Math.abs(sin(m.stride * 5.2))
+        : idle
+          ? 0
+          : Math.abs(sin(t * 7.3 + index))
+    const breath = stunned
+      ? 0
+      : idle && !roaming
+        ? 0.039 * sin(t * 3.57 + index * 1.9)
+        : 0.12 * (bounce - 0.5)
+    // Compress on impact, hold the tilt while stunned, then spring back.
+    const recoil = stunned ? Math.min(1, (0.39 - hit) * 19, m.stun * 14) : 0
+    const shake = recoil * 0.055 * sin((0.36 - hit) * 95)
     const size = 1.04 * (m.hp ? 1 : Math.min(1, hit * 4))
     body.scale.setScalar(size * (1 - breath * 0.57 + 0.08 * recoil))
     body.scale.y = size * (1 + breath - 0.22 * recoil)
-    body.rotation.y = idle ? rest + 0.086 * sin(t * 1.9 + index) : m.yaw
-    body.rotation.x = 0.12 * attack - 0.2 * recoil
-    body.rotation.z = 0.042 * sin(t * 3.57 + index * 1.9)
+    // Take the shortest turn into and out of a stroll. Face a hit immediately.
+    const yaw = idle && !roaming ? rest + 0.086 * sin(t * 1.9 + index) : m.yaw
+    const delta = yaw - body.rotation.y
+    body.rotation.y +=
+      Math.atan2(sin(delta), cos(delta)) * (idle ? 1 - Math.exp(-12 * (t - lastTime)) : 1)
+    lastTime = t
+    body.rotation.x = 0.12 * attack - 0.33 * recoil
+    body.rotation.z = stunned
+      ? shake + 0.1
+      : roaming
+        ? 0.1 * sin(m.stride * 5.2)
+        : 0.042 * sin(t * 3.57 + index * 1.9)
     const offset = attack * 0.065 - recoil * 0.13
     body.position.set(
       sin(body.rotation.y) * offset,

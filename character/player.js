@@ -1,3 +1,5 @@
+import { shortKnife, bladeTrail } from './knife.js'
+import { slashPose } from './weapons.js'
 import { punchPose } from './punch.js'
 import { MathUtils } from 'three'
 import { PI, TAU, cos, sin, group } from '../art.js'
@@ -62,6 +64,9 @@ function step(u, run) {
 export function hero(scene) {
   const root = group(scene)
   const { hips, belt, chest, head, blink, limbs } = makeBody(root)
+  const knife = shortKnife(limbs.find((l) => l.s === -1).elbow)
+  const trace = bladeTrail(root, knife)
+  let weapon = 'fist'
   root.scale.setScalar(scale)
   root.rotation.y = PI / 4 - 0.46
   function pose(time, amount, phase, run = 0, fight) {
@@ -74,7 +79,11 @@ export function hero(scene) {
     const sprint = run * amount
     const twist = cos(w + 0.44 * run)
     // Wind up, drive the leading shoulder forward and retract the fist.
-    const { load: wind, drive: punch } = punchPose(fight)
+    const action = fight?.lastWeapon === weapon ? fight : null
+    const { load: wind, drive: punch } = punchPose(weapon === 'fist' ? action : null)
+    knife.visible = weapon === 'knife'
+    const { weight: cut, sweep, trail } = slashPose(knife.visible ? action : null)
+    const turn = 2 * sweep - 1
     const flinch = fight ? sin((PI * fight.hit) / 0.35) : 0
     const hand = fight?.hand ?? 1
     hips.position.set(
@@ -84,6 +93,9 @@ export function hero(scene) {
     )
     belt.rotation.y = -(0.093 + 0.048 * run) * twist * amount
     belt.rotation.y += hand * (0.16 * wind - 0.24 * punch)
+    hips.position.z += cut * (4 + 3 * sweep)
+    hips.position.y -= cut * (2 + sweep)
+    belt.rotation.y += cut * turn * 0.29
     chest.rotation.order = 'YXZ'
     chest.rotation.set(
       0.112 + 0.021 * amount + 0.157 * sprint,
@@ -92,6 +104,9 @@ export function hero(scene) {
     )
     chest.rotation.x += 0.21 * punch - 0.09 * wind - 0.23 * flinch
     chest.rotation.y += hand * (0.46 * wind - 0.61 * punch)
+    chest.rotation.y += cut * (0.17 + 0.57 * turn)
+    chest.rotation.x += cut * (0.06 + 0.15 * turn)
+    chest.rotation.z -= cut * turn * 0.15
     chest.scale.y = 1 + breath * 0.016 * (1 - amount)
     // Keep the jaw close to the neck as the torso leans into a stride.
     head.position.set(0, 41.68, -4.1 - 0.58 * amount - 2.18 * sprint)
@@ -119,6 +134,24 @@ export function hero(scene) {
         shoulder.rotation.z += s * (0.26 * guard + 0.28 * flinch)
         elbow.rotation.x -= 1.36 * guard
       }
+      if (knife.visible && s === -1) {
+        // Draw the arm out and back, then sweep diagonally in front of the torso.
+        shoulder.rotation.order = 'YXZ'
+        shoulder.rotation.y = cut * (-0.02 + 0.93 * turn)
+        shoulder.rotation.x = mix(-0.19 + 0.37 * amount * swing, -1.41 + 0.58 * turn, cut)
+        shoulder.rotation.z = mix(-0.54, -0.28, cut)
+        elbow.rotation.x = mix(-0.41 - 0.27 * sprint, -0.31, cut)
+        knife.rotation.set(
+          mix(0.87, 1.51 - 0.27 * turn, cut),
+          mix(-0.61, 0.02, cut),
+          -0.42 - 0.58 * cut,
+          'YXZ',
+        )
+      } else if (knife.visible) {
+        shoulder.rotation.x += cut * 0.58
+        shoulder.rotation.z += cut * 0.36
+        elbow.rotation.x -= cut * 0.47
+      }
       const dest = step(u, run)
       const reachZ = mix(s * 2.65, dest.z, amount),
         down = height - mix(4.2, dest.y, amount)
@@ -135,6 +168,7 @@ export function hero(scene) {
       )
       deform()
     }
+    trace(time, trail)
   }
   let phase = 0,
     weight = 0,
@@ -142,6 +176,12 @@ export function hero(scene) {
   pose(0, 0, 0)
   return {
     root,
+    get weapon() {
+      return weapon
+    },
+    equip(key) {
+      weapon = key
+    },
     pose,
     animate(t, moving, distance, run = 0, fight) {
       const dt = t - lastTime

@@ -193,7 +193,7 @@
         height: 23px;
         color: #ffde8c;
       }
-      #run {
+      #weapon, #run {
         position: fixed;
         bottom: max(28px, env(safe-area-inset-bottom));
         right: 24px;
@@ -207,7 +207,23 @@
         letter-spacing: 1px;
         touch-action: manipulation;
       }
-      #run svg {
+      #weapon {
+        left:24px;
+        right:auto;
+        gap:9px;
+        padding:7px 11px 7px 14px;
+      }
+      #weapon strong {
+        color:#5b300e;
+        background:linear-gradient(#ffebac,#ffb539);
+        padding:3px 9px;
+        font-size:.86em;
+        text-shadow:0 1px #fff3b4;
+        border-radius:15px;
+        box-shadow:0 1px 2px #351506;
+      }
+      #weapon[data-weapon="knife"] .fist, #weapon[data-weapon="fist"] .knife {display:none}
+      #weapon svg, #run svg {
         width: 26px;
         height: 26px;
       }
@@ -268,7 +284,7 @@
           right: 12px;
           gap: 8px;
         }
-        #run {
+        #weapon, #run {
           bottom: max(14px, env(safe-area-inset-bottom));
           right: 12px;
           height: 44px;
@@ -276,6 +292,8 @@
           font-size: 14px;
           gap: 4px;
         }
+        #weapon {left:12px;right:auto;gap:5px;padding:6px 9px 6px 12px}
+        #weapon strong {padding:3px 7px}
         #tip {
           font-size: 13px;
           bottom: 14px;
@@ -300,12 +318,12 @@
       @media (max-height: 440px) {
         #atlas {--size: 133px}
       }
+      @media (max-width: 540px) {
+        #tip {bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px)}
+      }
       @media (max-width: 380px) {
         header h1 {font-size:17px;letter-spacing:1px}
         header small {letter-spacing:.5px}
-        #tip {
-          left: 36%;
-        }
       }
       #hunt {
         position:fixed;
@@ -455,6 +473,19 @@
         <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></svg>
       </button>
     </nav>
+    <button id="weapon" data-weapon="fist" title="当前装备空手">
+      <svg class="fist" viewBox="0 0 28 28" aria-hidden="true">
+        <path d="M6 18 3 14V8q0-4 5-3 2-4 6-1 4-2 6 2 5-1 5 3v6l-4 5v4H7Z" fill="#ffbf68" stroke="#ffe7a6"/>
+        <path d="M8 6v5m6-6v6m6-4v5M4 11h9q5 1 0 5H9m0 0q6 0 7 4" stroke="#7b401b"/>
+      </svg>
+      <svg class="knife" viewBox="0 0 28 28" aria-hidden="true">
+        <path d="m10 15 9-10 7-3-2 8-9 10Z" fill="#9dd6ef" stroke="#fff"/>
+        <path d="m25 3-12 14" stroke="white"/>
+        <path d="M11 18 4 25" stroke="#dd8642" stroke-width="5"/>
+        <path d="m7 12 10 10M3 23l2 2" stroke="#ffdc6d" stroke-width="3"/>
+      </svg>
+      切换武器 <strong aria-live="polite">空手</strong>
+    </button>
     <button id="run" aria-pressed="false" aria-keyshortcuts="Shift">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="16" cy="4" r="2.5" fill="currentColor" stroke="none" />

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { encounter, maxHealth, punchDamage } from './combat.js'
+import { encounter, maxHealth } from './combat.js'
 import { flowerModel, flowerView } from './flower.js'
 
 // Each hillside has one simulation. The HTML labels share the same projected
@@ -31,7 +31,6 @@ export function hunt(area, hero) {
     label.onclick = () => battle.select(m)
     hud.append(label)
     const impact = number()
-    impact.textContent = String(punchDamage)
     view.body.children[0].userData.enemy = index
     return { ...view, label, impact, m }
   })
@@ -44,7 +43,7 @@ export function hunt(area, hero) {
     battle.select(battle.monsters[hit.object.userData.enemy])
     return true
   }
-  // A single burst follows the most recent punch, including the finishing hit.
+  // A single burst follows the most recent strike, including the finishing hit.
   const burst = new T.Group()
   area.root.add(burst)
   const spike = new T.OctahedronGeometry(1)
@@ -98,6 +97,7 @@ export function hunt(area, hero) {
       label.style.setProperty('--hp', (m.hp / maxHealth) * 100 + '%')
       impact.hidden = !m.hit
       if (!impact.hidden) {
+        impact.textContent = String(m.lastDamage)
         place(impact, x, y + 2.02 + (0.36 - m.hit) * 2.5, z)
       }
     }

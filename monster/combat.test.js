@@ -1,5 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { weapons, slashPose } from '../character/weapons.js'
+import { roamRadius } from './roam.js'
+import { hillGate, gateRadius } from '../map/gates.js'
 import { encounter, homes } from './combat.js'
 import { contact, availableStep } from './contact.js'
 import { punchPose, windupTime, recoveryTime } from '../character/punch.js'
@@ -15,6 +18,8 @@ function setup() {
     { x: 0, z: 4 },
   ])
   const [m, other] = fight.monsters
+  // Keep the starting range fixed for the combat tests. Patrols run separately below.
+  m.wait = other.wait = Infinity
   let walking = false
   const player = {
     walk() {
@@ -204,4 +209,97 @@ test('the player can leave contact in any direction around a stationary or movin
       }
     }
   }
+})
+
+test('neutral mushrooms wander independently within their homes and avoid the hero and gate', () => {
+  const hero = { x: 0, z: 9 }
+  const route = navigation([], hillBounds, hillsideOpen)
+  const area = { route, height: hillHeight, bounds: hillBounds, gate: hillGate }
+  let seed = 42
+  const random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 2 ** 32
+  const fight = encounter(area, hero, homes, random)
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+  const stopped = new Set()
+  for (let i = 0; i < 1800; i++) {
+    fight.update(0.05)
+    for (const m of fight.monsters) {
+      if (m.stride && !m.waypoint) stopped.add(m)
+      assert.equal(m.state, 'idle')
+      assert.ok(distance(m, m.home) <= roamRadius + 1e-8)
+      assert.ok(distance(m, hero) >= contact - 1e-8)
+      assert.ok(distance(m, hillGate) > gateRadius)
+      assert.ok(route.clear(m, m))
+    }
+  }
+  assert.equal(stopped.size, homes.length)
+  for (const m of fight.monsters) assert.ok(m.stride > 5)
+  assert.equal(fight.hit, 0)
+})
+
+test('hit stun blocks both a ready counterattack and pursuit, then releases the mushroom', () => {
+  for (const retreat of [true, false]) {
+    const { hero, m, fight, tick } = setup()
+    fight.select(m)
+    tick(3)
+    assert.equal(m.stun, weapons.fist.stun)
+    fight.cancel()
+    m.cooldown = 0
+    if (retreat) hero.x = -3
+    tick(5)
+    assert.equal(fight.hit, 0)
+    assert.equal(m.x, m.home.x)
+    tick(2)
+    assert.equal(m.stun, 0)
+    if (retreat) assert.ok(m.x < m.home.x)
+    else assert.ok(fight.hit > 0)
+  }
+})
+
+test('switching weapons cancels wind-up, preserves recovery and keeps the target', () => {
+  const { m, fight, tick } = setup()
+  fight.select(m)
+  tick(2)
+  fight.equip('knife')
+  tick(3)
+  assert.equal(m.hp, 100)
+  tick(2)
+  assert.equal(m.hp, 65)
+  assert.ok(m.stun > 0)
+  const cooldown = fight.cooldown
+  fight.equip('fist')
+  assert.equal(fight.cooldown, cooldown)
+  assert.equal(fight.target, m)
+  tick(8)
+  assert.equal(m.hp, 65)
+  tick(5)
+  assert.equal(m.hp, 40)
+  assert.equal(m.lastDamage, 25)
+})
+
+test('knife can reach farther, deals actual remaining health on defeat and stays equipped', () => {
+  const { hero, m, fight, tick } = setup()
+  hero.x = -0.3
+  fight.select(m)
+  assert.equal(tick(1), true)
+  fight.equip('knife')
+  assert.equal(tick(1), false)
+  tick(35)
+  assert.equal(m.hp, 0)
+  assert.equal(m.lastDamage, 30)
+  fight.reset()
+  assert.equal(fight.weapon, 'knife')
+  assert.equal(m.stun, 0)
+})
+
+test('knife winds up to one side, crosses at impact, and lowers to guard', () => {
+  const { windup, recovery } = weapons.knife
+  assert.equal(slashPose({ windup }).weight, 0)
+  assert.equal(slashPose({ windup: 0.08 }).sweep, 0)
+  const strike = slashPose({ cooldown: recovery })
+  assert.equal(strike.weight, 1)
+  assert.equal(strike.sweep, 0.5)
+  assert.ok(strike.trail)
+  assert.equal(slashPose({ cooldown: recovery - 0.1 }).sweep, 1)
+  assert.equal(slashPose(null).weight, 0)
+  assert.equal(slashPose(null).trail, false)
 })

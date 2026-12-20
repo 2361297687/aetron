@@ -7,6 +7,7 @@ import { portal } from './map/portal.js'
 import { villageGate, touchesGate } from './map/gates.js'
 import { bounds, bridgeAt } from './map/layout.js'
 import { village } from './map/village.js'
+import { weapons } from './character/weapons.js'
 import { hero, moveSpeed } from './character/player.js'
 import { navigation } from './map/navigation.js'
 import { PI, TAU, cos, sin, V, group, paint } from './art.js'
@@ -120,6 +121,7 @@ function transfer() {
   pos.set(x, area.height(x, z), z)
   player.root.rotation.y = Math.PI
   hillData.hunt.active(area === hillData)
+  hillData.hunt.battle.equip(player.weapon)
   showArea(area)
 }
 function align(marker, x, z, lift) {
@@ -253,6 +255,15 @@ function updateHud() {
   const x = (1 + screenPoint.x) * canvas.clientWidth * 0.5
   const y = (1 - screenPoint.y) * canvas.clientHeight * 0.5
   gateName.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
+}
+const switchWeapon = document.getElementById('weapon')
+switchWeapon.onclick = () => {
+  const next = player.weapon === 'fist' ? 'knife' : 'fist'
+  player.equip(next)
+  area.hunt?.battle.equip(next)
+  switchWeapon.dataset.weapon = next
+  switchWeapon.querySelector('strong').textContent = weapons[next].name
+  switchWeapon.title = '当前装备' + weapons[next].name
 }
 const isRunning = controls(() => area, pos, go)
 let run = 0,
