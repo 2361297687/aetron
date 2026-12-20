@@ -81,9 +81,10 @@ export function hero(scene) {
       -0.036 * sway + 0.009 * breath,
     )
     chest.scale.y = 1 + breath * 0.016 * (1 - amount)
-    head.position.set(0, 41.78, 0.04 - 1.3 * amount)
+    // Keep the jaw close to the neck as the torso leans into a stride.
+    head.position.set(0, 41.68, -4.1 - 0.58 * amount - 2.18 * sprint)
     head.rotation.set(
-      -0.085 + 0.084 * sprint - chest.rotation.x + 0.018 * breath - 0.031 * amount * cos(2 * w),
+      0.051 + 0.034 * sprint - chest.rotation.x + 0.013 * breath - 0.024 * amount * cos(2 * w),
       -chest.rotation.y * 0.72 + 0.035 * sin(time * 1.94),
       0.024 * sway,
     )

@@ -65,13 +65,13 @@ function section(p, c, sections, ink = 0.55, exponent = 1, modify = null, sides 
 // The chin sits forward of the neck. Pulling the underside back into the
 // jaw leaves space between the cheek, ear and shoulder in a true side view.
 const skull = [
-  [-25, 0.01, 0.01, 14.38],
-  [-24.55, 6, 4.12, 13.73],
-  [-23.35, 11.9, 8.1, 11.82],
-  [-21, 17.46, 13.9, 7.68],
-  [-18.1, 21.38, 18.9, 3.99],
-  [-14.5, 23.66, 21.3, 2.08],
-  [-9, 24.45, 22.81, 0.06],
+  [-25, 0.01, 0.01, 11.8],
+  [-24.55, 6, 4.12, 11.3],
+  [-23.35, 11.9, 8.1, 9.8],
+  [-21, 17.46, 13.55, 6.4],
+  [-18.1, 21.38, 18.35, 3.39],
+  [-14.5, 23.66, 20.91, 1.81],
+  [-9, 24.45, 22.61, 0.06],
   [-4, 24.65, 23.5, -0.32],
   [2, 24.64, 24.6, -0.45],
   [9, 24.2, 23.8, -1],
@@ -278,7 +278,7 @@ function hair(p) {
     const a = 1.68 + j * 0.292
     lock(
       a,
-      2.287 + 0.39 * sin((j * PI) / 10) + 0.045 * cos(6.1 * a),
+      2.287 + 0.327 * sin((j * PI) / 10) + 0.045 * cos(6.1 * a),
       0.28 * sin(3 * a),
       0.29,
       3.6,
@@ -351,7 +351,7 @@ function makeHead(parent) {
   mesh.material.map = eyes[0]
   hair(base)
   for (const s of [-1, 1]) {
-    const ear = group(base, 26.03 * s, -9.71, -0.59)
+    const ear = group(base, 26.03 * s, -10.67, -1.65)
     ear.rotation.y = s * 1.08
     oval(ear, skin, 0, 0, 0, 4.21, 5.68, 3.67, 0.42)
     oval(ear, peach, 0.27 * s, -0.33, 2.94, 2.74, 3.7, 0.94)
@@ -391,8 +391,8 @@ function torso(p) {
     [19, 7.99, 4.99],
     [20, 4.56, 3.96],
     [20.86, 3.28, 3.31],
-    [24.59, 3.03, 3],
-    [25.25, 0.01, 0.01],
+    [26.4, 3.03, 3],
+    [27.06, 0.01, 0.01],
   ]
   section(
     p,
