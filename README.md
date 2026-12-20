@@ -20,20 +20,29 @@ HTML + Three.js 单人漫游 Demo。模型、地表纹理和音效在本地生�
 
 射手村下方的中央路口通往小山，上方路口暂未开放。小山的移动范围为 40 × 30 个场景单位。沿山路可以穿过三道岩壁的缓坡，到达高处的草地。寻路会避开树干和陡壁。山脚的蓝白光圈通往射手村，两端的落点都在光圈之外。
 
+### 花蘑菇战斗
+
+- 点击小山里的花蘑菇或「Lv.10 花蘑菇」名牌，角色会自动靠近并连续出拳。点击地面或在大地图选点可停止攻击。
+- 花蘑菇平时保持中立。挨打后，名牌旁会出现红色感叹号。它会沿山路追击，靠近后跳起撞击。跑出追击范围后，它会返回原处并恢复生命值。
+- 角色与花蘑菇各有 100 点生命值。每拳造成 25 点伤害，花蘑菇每次反击造成 12 点伤害。花蘑菇被击败 10 秒后重生。角色被击败 2 秒后在山脚恢复，回村也会结束战斗。
+
 ## 开发
 
-Node.js 22.12+，运行 `npm ci` 和 `npm run dev`。运行 `npm run build` 可在 dist 目录生成网站和独立的射手村.html。独立版包含 Three.js，保留其 MIT 许可。运行 `node --test` 可检查地图面积、移动边界、过桥路线、三维传送口拾取、光圈触发与上下山路线。
+Node.js 22.12+，运行 `npm ci` 和 `npm run dev`。运行 `npm run build` 可在 dist 目录生成网站和独立的射手村.html。独立版包含 Three.js，保留其 MIT 许可。运行 `node --test` 可检查地图面积、移动边界、过桥路线、三维传送口拾取、光圈触发、上下山路线及战斗行为。
 
 两张地图均采用正交投影，俯角 30°、方位角 45°。主路沿 X/Z 轴铺设，因此屏幕上的道路与水平线夹角约为 26.6°。屏幕高度固定对应 17 个场景单位。画面居中跟随角色，没有缓动。
 
 ### 源码目录
 
-人物模型和动作放在 `character/`，地图模型和寻路放在 `map/`。两者共用根目录的 `art.js`。
+人物模型和动作放在 `character/`，地图模型和寻路放在 `map/`，怪物与战斗逻辑放在 `monster/`。模型共用根目录的 `art.js`。
 
 | 源码 | 内容 |
 | --- | --- |
 | [character/player-model.js](character/player-model.js) | 角色三维造型、面部绘制与分关节模型 |
-| [character/player.js](character/player.js) | 待机呼吸、眨眼和按移动距离驱动的行走、奔跑与动作过渡 |
+| [character/player.js](character/player.js) | 待机呼吸、眨眼和按移动距离驱动的行走、奔跑、出拳与受击动作 |
+| [monster/flower.js](monster/flower.js) | 花蘑菇模型、跳跃、撞击和受击表现 |
+| [monster/combat.js](monster/combat.js) | 自动接近、近战判定、仇恨、追击与重生 |
+| [monster/hunt.js](monster/hunt.js) | 怪物选取、名牌、血条和伤害提示 |
 | [map/layout.js](map/layout.js) | 移动边界、道路、河岸和桥位 |
 | [map/village.js](map/village.js) | 建筑布局、牧场、农田、树木与碰撞范围 |
 | [map/buildings.js](map/buildings.js) | 四座地标建筑、普通民居和风车房的建模 |

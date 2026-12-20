@@ -1,0 +1,170 @@
+import * as T from 'three'
+import { group, bake, ball, tube, lathe, PI, TAU, sin, cos, paint } from '../art.js'
+
+// A pear-shaped stem and an upturned, asymmetric cap leave the face visible
+// from the game's elevated camera. The yellow patches follow the curved skin.
+export function flowerModel() {
+  const base = group()
+  lathe(
+    base,
+    (v) => (v.y < 0.18 ? 0xe8cc98 : 0xfff4d9),
+    [
+      [0.001, 0.02],
+      [0.33, 0.03],
+      [0.51, 0.105],
+      [0.61, 0.23],
+      [0.655, 0.4],
+      [0.64, 0.51],
+      [0.583, 0.66],
+      [0.48, 0.83],
+      [0.444, 1.02],
+      [0.46, 1.2],
+      [0.001, 1.22],
+    ],
+    0.027,
+    (p) => {
+      p.z -= 0.1 * p.y
+    },
+    40,
+  )
+  for (const s of [-1, 1]) {
+    ball(base, 0x29170e, s * 0.224, 0.816, 0.355, 0.081, 0.084, 0.078)
+    ball(base, 0xfffee1, s * 0.224 - 0.013, 0.852, 0.423, 0.021)
+    ball(base, 0xffab82, s * 0.331, 0.73, 0.331, 0.066, 0.025, 0.027).rotation.y = s * 0.62
+    tube(
+      base,
+      0x311817,
+      [
+        [0, 0.766, 0.461],
+        [0.043 * s, 0.728, 0.484],
+        [0.089 * s, 0.741, 0.47],
+        [0.11 * s, 0.772, 0.45],
+      ],
+      0.019,
+      0,
+      8,
+    )
+  }
+
+  const hat = group(base, 0, 1.055, -0.137)
+  hat.rotation.set(-0.35, 0.05, -0.073)
+  const profile = [
+    [0.001, 0.075],
+    [0.46, 0.056],
+    [0.695, -0.007],
+    [0.81, -0.046],
+    [0.884, -0.017],
+    [0.913, 0.06],
+    [0.879, 0.14],
+    [0.774, 0.23],
+    [0.649, 0.34],
+    [0.56, 0.45],
+    [0.44, 0.54],
+    [0.29, 0.597],
+    [0.13, 0.621],
+    [0.001, 0.62],
+  ]
+  const colors = [
+    0x7c4124, 0x985629, 0xf7c170, 0x9b4213, 0xe95508, 0xff8809, 0xffa90d, 0xff8b0a, 0xf66904,
+    0xf97505, 0xff8a07, 0xff9b10, 0xffb214, 0xffb214,
+  ]
+  lathe(
+    hat,
+    (_, i) => colors[i % profile.length],
+    profile,
+    0.028,
+    (p, a, i) => {
+      p.y += 0.036 * sin(a * 3 + 0.12) * Math.min(1, p.x * p.x + p.z * p.z)
+      p.x += 0.09 * p.y
+    },
+    56,
+  )
+  // Tangential ellipsoids sit just proud of the painted cap.
+  for (let i = 0; i < 7; i++) {
+    const a = (i * TAU) / 7 + 0.48
+    const spot = group(
+      hat,
+      0.727 * sin(a) + 0.02,
+      0.257 + 0.018 * sin(3 * a + 0.12),
+      0.727 * cos(a),
+    )
+    spot.rotation.set(-0.81, a, 0, 'YXZ')
+    ball(spot, 0xffda20, 0, 0, 0, i % 2 ? 0.105 : 0.145, 0.13, 0.035)
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = (i * TAU) / 3 - 0.48
+    const spot = group(hat, 0.375 * sin(a) + 0.049, 0.566, 0.375 * cos(a))
+    spot.rotation.set(-1.16, a, 0, 'YXZ')
+    ball(spot, 0xffeb33, 0, 0, 0, 0.17, 0.137, 0.026)
+  }
+  const model = bake(base, null, false)
+  model.children[0].receiveShadow = false
+  return model
+}
+
+export function flowerView(parent, model, monster, index) {
+  const root = group(parent)
+  const body = model.clone()
+  root.add(body)
+  const flash = paint.clone()
+  flash.emissive.setHex(0xff6333)
+  const shadow = new T.Mesh(
+    new T.CircleGeometry(0.61, 32),
+    new T.MeshBasicMaterial({
+      transparent: true,
+      color: 0x44200a,
+      opacity: 0.29,
+      depthWrite: false,
+    }),
+  )
+  shadow.rotation.x = -PI / 2
+  const ring = new T.Mesh(
+    new T.RingGeometry(0.79, 0.855, 48),
+    new T.MeshBasicMaterial({
+      color: 0xffdf39,
+      transparent: true,
+      opacity: 0.98,
+      depthWrite: false,
+    }),
+  )
+  ring.rotation.x = -PI / 2
+  const footing = group(root, 0, 0.042, 0)
+  footing.add(shadow, ring)
+  const up = new T.Vector3(0, 1, 0),
+    normal = new T.Vector3()
+  const rest = PI / 4 + sin(index * 2.1 - 0.61) * 0.39
+  function animate(t, selected, height) {
+    const m = monster
+    const { x, z, hit, state } = m
+    root.visible = !!m.hp || hit > 0
+    if (!root.visible) return
+    const h = height(x, z)
+    root.position.set(x, h, z)
+    normal
+      .set(height(x - 0.2, z) - height(x + 0.2, z), 0.4, height(x, z - 0.2) - height(x, z + 0.2))
+      .normalize()
+    footing.quaternion.setFromUnitVectors(up, normal)
+    ring.visible = selected
+    ring.scale.setScalar(1 + 0.046 * sin(6 * t))
+    const idle = state === 'idle'
+    const attack = state === 'aggro' ? Math.max(0, (m.cooldown - 1.09) / 0.29) : 0
+    const bounce = idle ? 0 : Math.abs(sin(t * 7.3 + index))
+    const breath = idle ? 0.039 * sin(t * 3.57 + index * 1.9) : 0.12 * (bounce - 0.5)
+    const recoil = sin((PI * hit) / 0.36)
+    const size = 1.04 * (m.hp ? 1 : Math.min(1, hit * 4))
+    body.scale.setScalar(size * (1 - breath * 0.57 + 0.08 * recoil))
+    body.scale.y = size * (1 + breath - 0.22 * recoil)
+    body.rotation.y = idle ? rest + 0.086 * sin(t * 1.9 + index) : m.yaw
+    body.rotation.x = 0.39 * attack - 0.23 * recoil
+    body.rotation.z = 0.042 * sin(t * 3.57 + index * 1.9)
+    const offset = attack * 0.37 - recoil * 0.13
+    body.position.set(
+      sin(body.rotation.y) * offset,
+      0.035 + 0.19 * bounce + 0.15 * recoil,
+      cos(body.rotation.y) * offset,
+    )
+    body.children[0].material = hit > 0.23 ? flash : paint
+    shadow.scale.setScalar(size * (1 - bounce * 0.16))
+  }
+  return { root, body, animate }
+}

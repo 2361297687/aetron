@@ -1,5 +1,6 @@
 import { controls, showArea } from './ui.js'
 import * as T from 'three'
+import { hunt } from './monster/hunt.js'
 import { hills } from './map/hills.js'
 import { minimap } from './map/minimap.js'
 import { portal } from './map/portal.js'
@@ -106,7 +107,10 @@ const ray = new T.Raycaster(),
   floor = new T.Plane(new V(0, 1, 0), 0)
 let path = []
 function transfer() {
-  if (!hillData) hillData = prepare(hills(group(scene)))
+  if (!hillData) {
+    hillData = prepare(hills(group(scene)))
+    hillData.hunt = hunt(hillData, pos)
+  }
   area.root.visible = false
   area = area === villageData ? hillData : villageData
   area.root.visible = true
@@ -115,6 +119,7 @@ function transfer() {
   const [x, z] = area.spawn
   pos.set(x, area.height(x, z), z)
   player.root.rotation.y = Math.PI
+  hillData.hunt.active(area === hillData)
   showArea(area)
 }
 function align(marker, x, z, lift) {
@@ -126,7 +131,23 @@ function align(marker, x, z, lift) {
     marker.quaternion.setFromUnitVectors(new V(0, 1, 0), up)
   }
 }
+const fighter = {
+  walk,
+  stop() {
+    if (path.length) path = []
+  },
+  face(yaw) {
+    player.root.rotation.y = yaw
+  },
+}
 function go(x, z) {
+  if (area.hunt) {
+    if (!area.hunt.battle.hp) return
+    area.hunt.battle.cancel()
+  }
+  walk(x, z)
+}
+function walk(x, z) {
   path = area.route(pos, x, z)
   if (path.length) {
     tip.style.opacity = 0
@@ -142,6 +163,7 @@ canvas.addEventListener('pointerdown', (e) => {
     ),
     camera,
   )
+  if (area.hunt?.pick(ray)) return
   if (area.portal.hit(ray)) return go(area.gate.x, area.gate.z)
   const target = area.ground
     ? ray.intersectObject(area.ground, false)[0]?.point
@@ -184,15 +206,21 @@ function follow() {
   camera.position.y += 0.89
   camera.position.addScaledVector(dir, 56)
   camera.lookAt(pos.x, pos.y + 0.89, pos.z)
+  const fight = area.hunt?.battle
+  const engaged = fight?.monsters.filter((m) => m === fight.target || m.state === 'aggro')
   for (const { obj, x, z, rad, height, base = 0 } of area.props) {
-    const dx = x - pos.x,
-      dz = z - pos.z,
-      b = (dx + dz) * 0.707,
-      w = Math.abs(dx - dz) * 0.707
-    const hidden =
-      b > 0.04 &&
-      w < (height > 4 ? Math.max(rad * 1.4, 2.6) : rad + 0.39) &&
-      0.577 * b < height + base - pos.y - 0.1
+    function blocks(actor, y) {
+      const dx = x - actor.x,
+        dz = z - actor.z,
+        b = (dx + dz) * 0.707,
+        w = Math.abs(dx - dz) * 0.707
+      return (
+        b > 0.04 &&
+        w < (height > 4 ? Math.max(rad * 1.4, 2.6) : rad + 0.39) &&
+        0.577 * b < height + base - y - 0.1
+      )
+    }
+    const hidden = blocks(pos, pos.y) || engaged?.some((m) => blocks(m, area.height(m.x, m.z)))
     obj.children[0].material = hidden ? ghost : paint
     obj.children[1].visible = !hidden
     if (obj.children[2]) obj.children[2].visible = !hidden
@@ -214,6 +242,7 @@ const gateName = document.getElementById('gateName')
 const screenPoint = new T.Vector3()
 function updateHud() {
   track(area, pos, player.root.rotation.y, path)
+  area.hunt?.updateHud(camera)
   screenPoint.copy(area.portal.label).project(camera)
   const x = (1 + screenPoint.x) * canvas.clientWidth * 0.5
   const y = (1 - screenPoint.y) * canvas.clientHeight * 0.5
@@ -229,14 +258,16 @@ function frame(now) {
   let travelled = 0
   if (!dialog.open) {
     run = T.MathUtils.clamp(run + dt * (isRunning() ? 5 : -5), 0, 1)
+    area.hunt?.battle.update(dt, fighter)
     travelled = travel(dt * moveSpeed(run))
     t += dt
   }
+  area.hunt?.animate(t)
   area.portal.update(t)
   time.value = t
-  player.animate(t, path.length > 0, travelled, run)
+  player.animate(t, path.length > 0, travelled, run, area.hunt?.battle)
   motors.forEach((o) => (o.rotation.z = t * 0.38 + 0.37))
-  goal.visible = path.length > 0
+  goal.visible = path.length > 0 && !area.hunt?.battle.target
   pointer.position.y = 0.48 + 0.12 * sin(t * 6)
   for (const { pt, j, o } of wisps) {
     const a = (t * 0.37 + j / 4) % 1

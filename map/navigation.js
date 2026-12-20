@@ -21,12 +21,12 @@ export function navigation(blocks, bounds = villageBounds, walkable = clearOfRiv
         if ((u - x) ** 2 + (v - z) ** 2 < clearance ** 2) grid[index(u, v)] = 0
   }
   function clear(x, z, u, v) {
-    const steps = Math.ceil(Math.hypot(u - x, v - z) * 12)
+    const steps = Math.max(1, Math.ceil(Math.hypot(u - x, v - z) * 12))
     for (let j = 0; j <= steps; j++)
       if (!grid[index(x + ((u - x) * j) / steps, z + ((v - z) * j) / steps)]) return false
     return true
   }
-  return function route(from, x, z) {
+  function route(from, x, z) {
     x = Math.max(west, Math.min(east, x))
     z = Math.max(north, Math.min(south, z))
     const start = index(from.x, from.z),
@@ -100,4 +100,7 @@ export function navigation(blocks, bounds = villageBounds, walkable = clearOfRiv
     }
     return path
   }
+  // Melee and pursuit must respect the same cliffs and props as movement.
+  route.clear = (a, b) => clear(a.x, a.z, b.x, b.z)
+  return route
 }

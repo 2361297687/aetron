@@ -63,7 +63,7 @@ export function hero(scene) {
   const { hips, belt, chest, head, blink, limbs } = makeBody(root)
   root.scale.setScalar(scale)
   root.rotation.y = PI / 4 - 0.46
-  function pose(time, amount, phase, run = 0) {
+  function pose(time, amount, phase, run = 0, fight) {
     const w = phase * TAU,
       breath = sin(time * 2.56)
     const sway = amount * sin(w)
@@ -72,7 +72,13 @@ export function hero(scene) {
     const height = mix(30.78, mix(walkHeight, runHeight, run), amount)
     const sprint = run * amount
     const twist = cos(w + 0.44 * run)
-    hips.position.set(-1.11 * sway, height, 0)
+    // Wind up, drive the leading shoulder forward and retract the fist.
+    const wind = fight?.windup ? 1 - fight.windup / 0.21 : 0
+    const punch = fight ? ease((fight.cooldown - 0.28) / 0.3) : 0
+    const flinch = fight ? sin((PI * fight.hit) / 0.35) : 0
+    const fallen = fight && !fight.hp ? 1 : 0
+    const hand = fight?.hand ?? 1
+    hips.position.set(-1.11 * sway, height - 2 * wind - 9 * fallen, 10 * punch - 4 * flinch)
     belt.rotation.y = -(0.093 + 0.048 * run) * twist * amount
     chest.rotation.order = 'YXZ'
     chest.rotation.set(
@@ -80,6 +86,8 @@ export function hero(scene) {
       amount * (0.135 + 0.112 * run) * twist,
       -0.036 * sway + 0.009 * breath,
     )
+    chest.rotation.x += 0.23 * punch - 0.26 * flinch + 0.58 * fallen
+    chest.rotation.y += hand * (0.32 * wind - 0.49 * punch)
     chest.scale.y = 1 + breath * 0.016 * (1 - amount)
     // Keep the jaw close to the neck as the torso leans into a stride.
     head.position.set(0, 41.68, -4.1 - 0.58 * amount - 2.18 * sprint)
@@ -100,6 +108,13 @@ export function hero(scene) {
       )
       elbow.rotation.x = mix(-0.206, -0.56 - 0.78 * run + 0.29 * swing, amount)
       elbow.rotation.z = -s * 0.049
+      if (fight) {
+        const strike = s === hand ? punch : 0
+        const guard = s === hand ? wind : 0.58 * (wind + punch)
+        shoulder.rotation.x -= 1.81 * strike + 0.4 * guard + 0.38 * flinch
+        shoulder.rotation.z += s * (0.26 * guard + 0.28 * flinch)
+        elbow.rotation.x -= 1.05 * guard
+      }
       const dest = step(u, run)
       const reachZ = mix(s * 2.65, dest.z, amount),
         down = height - mix(4.2, dest.y, amount)
@@ -124,13 +139,13 @@ export function hero(scene) {
   return {
     root,
     pose,
-    animate(t, moving, distance, run = 0) {
+    animate(t, moving, distance, run = 0, fight) {
       const dt = t - lastTime
       lastTime = t
       weight = MathUtils.clamp(weight + dt * (moving ? 8 : -7), 0, 1)
       const stride = mix(walkStride, runStride, run)
       phase = weight === 0 ? 0 : (phase + distance / (scale * stride)) % 1
-      pose(t, ease(weight), phase, run)
+      pose(t, ease(weight), phase, run, fight)
     },
   }
 }
