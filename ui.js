@@ -91,11 +91,13 @@ export function controls({ houses, props }, player, go) {
   const full = $('full')
   if (!document.fullscreenEnabled) full.hidden = true
   full.onclick = () =>
-    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen()
   let ctxAudio, timer
   const notes = [
-    72, 76, 79, 83, 81, 79, 76, 0, 74, 77, 81, 84, 83, 79, 76, 0, 72, 74, 76, 79, 74, 72, 69, 0, 67, 69,
-    72, 76, 74, 0, 72, 0,
+    72, 76, 79, 83, 81, 79, 76, 0, 74, 77, 81, 84, 83, 79, 76, 0, 72, 74, 76, 79, 74, 72, 69, 0, 67,
+    69, 72, 76, 74, 0, 72, 0,
   ]
   function chime(note, dur, gain) {
     const a = ctxAudio,
@@ -130,4 +132,31 @@ export function controls({ houses, props }, player, go) {
     $('mute').style.display = timer ? 'none' : ''
     $('music').title = $('music').ariaLabel = timer ? '关闭音乐' : '开启音乐'
   }
+
+  const runButton = $('run')
+  let autoRun = false,
+    shiftHeld = false
+  const isRunning = () => autoRun || shiftHeld
+  function showMode() {
+    runButton.ariaPressed = String(isRunning())
+    runButton.title = autoRun ? '切换为行走' : '开启奔跑，也可按住 Shift 临时奔跑'
+  }
+  runButton.onclick = () => {
+    autoRun = !autoRun
+    showMode()
+  }
+  function updateShift(e) {
+    if (e.key === 'Shift' && !e.repeat) {
+      shiftHeld = e.shiftKey
+      showMode()
+    }
+  }
+  window.addEventListener('keydown', updateShift)
+  window.addEventListener('keyup', updateShift)
+  window.addEventListener('blur', () => {
+    shiftHeld = false
+    showMode()
+  })
+  showMode()
+  return isRunning
 }

@@ -93,14 +93,17 @@ function go(x, z) {
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !e.isPrimary) return
   ray.setFromCamera(
-    new T.Vector2((e.clientX / canvas.clientWidth) * 2 - 1, 1 - (e.clientY / canvas.clientHeight) * 2),
+    new T.Vector2(
+      (e.clientX / canvas.clientWidth) * 2 - 1,
+      1 - (e.clientY / canvas.clientHeight) * 2,
+    ),
     camera,
   )
   const target = ray.ray.intersectPlane(floor, new V())
   if (target) go(target.x, target.z)
 })
-function walk(dt) {
-  let step = dt * moveSpeed
+function travel(distance) {
+  let step = distance
   while (step > 0 && path.length) {
     const dest = path[0],
       dx = dest.x - pos.x,
@@ -120,7 +123,7 @@ function walk(dt) {
   pos.y = pos.x > 8.43 && pos.x < 13.96 && Math.abs(pos.z) < 1.3 ? 0.079 : 0
   feet.position.copy(pos)
   feet.position.y += 0.03
-  return dt * moveSpeed - step
+  return distance - step
 }
 const ghost = paint.clone()
 ghost.transparent = true
@@ -136,7 +139,9 @@ function follow() {
       b = (dx + dz) * 0.707,
       w = Math.abs(dx - dz) * 0.707
     const hidden =
-      b > 0.04 && w < (height > 4 ? Math.max(rad * 1.4, 2.6) : rad + 0.39) && 0.577 * b < height - 0.1
+      b > 0.04 &&
+      w < (height > 4 ? Math.max(rad * 1.4, 2.6) : rad + 0.39) &&
+      0.577 * b < height - 0.1
     obj.children[0].material = hidden ? ghost : paint
     obj.children[1].visible = !hidden
     if (obj.children[2]) obj.children[2].visible = !hidden
@@ -153,18 +158,21 @@ const wisps = smoke.flatMap((pt) =>
     return { pt, j, o }
   }),
 )
-let last = performance.now(),
+const isRunning = controls(villageData, pos, go)
+let run = 0,
+  last = performance.now(),
   t = 0
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
   let travelled = 0
   if (!dialog.open) {
-    travelled = walk(dt)
+    run = T.MathUtils.clamp(run + dt * (isRunning() ? 5 : -5), 0, 1)
+    travelled = travel(dt * moveSpeed(run))
     t += dt
   }
   time.value = t
-  player.animate(t, path.length > 0, travelled)
+  player.animate(t, path.length > 0, travelled, run)
   motors.forEach((o) => (o.rotation.z = t * 0.38 + 0.37))
   goal.visible = path.length > 0
   pointer.position.y = 0.48 + 0.12 * sin(t * 6)
@@ -182,7 +190,6 @@ function frame(now) {
   renderer.render(actors, camera)
   requestAnimationFrame(frame)
 }
-controls(villageData, pos, go)
 frame(last)
 document.getElementById('loader').remove()
 if (import.meta.env.DEV)

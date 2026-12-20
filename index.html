@@ -134,6 +134,33 @@
         height: 23px;
         color: #ffde8c;
       }
+      #run {
+        position: fixed;
+        bottom: max(28px, env(safe-area-inset-bottom));
+        right: 24px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 19px 9px 15px;
+        border-radius: 28px;
+        width: auto;
+        font: inherit;
+        letter-spacing: 1px;
+        touch-action: manipulation;
+      }
+      #run svg {
+        width: 26px;
+        height: 26px;
+      }
+      #run[aria-pressed="true"] {
+        background: linear-gradient(#ffe184, #ff9b22);
+        color: #52260f;
+        text-shadow: 0 1px #ffe89f;
+        box-shadow: inset 0 0 0 2px #fff2ab, inset 0 0 0 4px #bc6016, 0 3px 0 #49291b;
+      }
+      #run[aria-pressed="true"] svg {
+        filter: drop-shadow(0 1px #ffdd78);
+      }
       dialog {
         padding: 15px;
         border-radius: 25px;
@@ -182,10 +209,23 @@
           right: 12px;
           gap: 8px;
         }
+        #run {
+          bottom: max(14px, env(safe-area-inset-bottom));
+          right: 12px;
+          height: 44px;
+          padding: 7px 13px;
+          font-size: 14px;
+          gap: 4px;
+        }
         #tip {
           font-size: 13px;
           bottom: 14px;
           padding: 6px 14px;
+        }
+      }
+      @media (max-width: 380px) {
+        #tip {
+          left: 36%;
         }
       }
       #loader {
@@ -265,6 +305,13 @@
         <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></svg>
       </button>
     </nav>
+    <button id="run" aria-pressed="false" aria-keyshortcuts="Shift">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="16" cy="4" r="2.5" fill="currentColor" stroke="none" />
+        <path stroke-width="2.5" d="m5 10 4-3 5 1-4 6 5 2 1 6M10 14l-3 5H2M14 8l3 4h4" />
+      </svg>
+      奔跑
+    </button>
     <div id="tip">
       <svg viewBox="0 0 24 24">
         <rect x="5" y="2" width="14" height="20" rx="7" />

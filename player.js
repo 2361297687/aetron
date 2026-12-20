@@ -4,14 +4,19 @@ import { makeBody, legSegment } from './player-model.js'
 
 const scale = 0.019
 // Travel over a full left/right gait cycle, in sculpt units.
-const stride = 46
-export const moveSpeed = stride * scale * 2.34
+const walkStride = 46,
+  runStride = 78
 const mix = MathUtils.lerp
 const ease = (x) => MathUtils.smoothstep(x, 0, 1)
 
+export function moveSpeed(run) {
+  return mix(walkStride * 2.34, runStride * 2.8, run) * scale
+}
+
 // Ankle target follows the ground backwards at the same speed as the hip
 // travels forwards. On the return pass the heel lifts and the knee folds.
-function step(u) {
+function walkStep(u) {
+  const stride = walkStride
   let z,
     pitch,
     up = 0
@@ -25,6 +30,30 @@ function step(u) {
     pitch = 0.291 + 0.107 * sin(PI * t) - 0.496 * ease(t)
     up = 3.37 * sin(t * PI) ** 2
   }
+  return { z, pitch, up }
+}
+
+function runStep(u) {
+  // Each foot supports the body for 31% of a cycle, leaving two flight phases.
+  const contact = 0.31
+  const t = Math.max(0, (u - contact) / (1 - contact))
+  const z = runStride * (contact / 2 - u + ease(t))
+  const pitch =
+    -0.18 * (1 - ease(u / 0.1)) +
+    0.54 * ease((u - 0.16) / 0.15) +
+    0.56 * ease(t / 0.32) -
+    1.28 * ease((t - 0.32) / 0.56)
+  const lift = sin(PI * t)
+  return { z, pitch, up: lift * (12 - 4.5 * lift) }
+}
+
+function step(u, run) {
+  const walk = walkStep(u),
+    fast = runStep(u)
+  // Blend before solving the joints so the sole stays above ground.
+  const pitch = mix(walk.pitch, fast.pitch, run)
+  const z = mix(walk.z, fast.z, run)
+  const up = mix(walk.up, fast.up, run)
   const y = 4.2 * cos(pitch) + (pitch > 0 ? 8.1 : -3.14) * sin(pitch) + up
   return { y, z, pitch }
 }
@@ -34,35 +63,43 @@ export function hero(scene) {
   const { hips, belt, chest, head, blink, limbs } = makeBody(root)
   root.scale.setScalar(scale)
   root.rotation.y = PI / 4 - 0.46
-  function pose(time, amount, phase) {
+  function pose(time, amount, phase, run = 0) {
     const w = phase * TAU,
       breath = sin(time * 2.56)
     const sway = amount * sin(w)
-    const height = mix(30.78, 28.59 + 1.9 * sin(w) ** 2, amount)
+    const walkHeight = 28.59 + 1.9 * sin(w) ** 2
+    const runHeight = 25.8 + 4.7 * sin(w - TAU * 0.112) ** 2
+    const height = mix(30.78, mix(walkHeight, runHeight, run), amount)
+    const sprint = run * amount
+    const twist = cos(w + 0.44 * run)
     hips.position.set(-1.11 * sway, height, 0)
-    belt.rotation.y = -0.093 * cos(w) * amount
+    belt.rotation.y = -(0.093 + 0.048 * run) * twist * amount
     chest.rotation.order = 'YXZ'
-    chest.rotation.set(0.112 + 0.021 * amount, amount * 0.135 * cos(w), -0.036 * sway + 0.009 * breath)
+    chest.rotation.set(
+      0.112 + 0.021 * amount + 0.157 * sprint,
+      amount * (0.135 + 0.112 * run) * twist,
+      -0.036 * sway + 0.009 * breath,
+    )
     chest.scale.y = 1 + breath * 0.016 * (1 - amount)
     head.position.set(0, 41.78, 0.04 - 1.3 * amount)
     head.rotation.set(
-      -0.085 - chest.rotation.x + 0.018 * breath - 0.031 * amount * cos(2 * w),
+      -0.085 + 0.084 * sprint - chest.rotation.x + 0.018 * breath - 0.031 * amount * cos(2 * w),
       -chest.rotation.y * 0.72 + 0.035 * sin(time * 1.94),
       0.024 * sway,
     )
     blink((time + 1.8) % 4.66 < 0.116)
     for (const { s, shoulder, elbow, hip, knee, ankle, deform } of limbs) {
       const u = (phase + (s > 0 ? 0.5 : 0)) % 1
-      const swing = cos(u * TAU)
+      const swing = cos(u * TAU + 0.44 * run)
       shoulder.rotation.order = 'ZXY'
       shoulder.rotation.set(
-        mix(0.19 + 0.026 * breath, 0.197 + 0.531 * swing, amount),
+        mix(0.19 + 0.026 * breath, 0.197 + (0.531 + 0.316 * run) * swing, amount),
         0,
         s * (0.435 + 0.018 * breath - 0.131 * amount),
       )
-      elbow.rotation.x = mix(-0.206, -0.56 + 0.29 * swing, amount)
+      elbow.rotation.x = mix(-0.206, -0.56 - 0.78 * run + 0.29 * swing, amount)
       elbow.rotation.z = -s * 0.049
-      const dest = step(u)
+      const dest = step(u, run)
       const reachZ = mix(s * 2.65, dest.z, amount),
         down = height - mix(4.2, dest.y, amount)
       // Equal thigh and shin lengths give a bisector at the two-link IK solution.
@@ -86,12 +123,13 @@ export function hero(scene) {
   return {
     root,
     pose,
-    animate(t, walking, distance) {
+    animate(t, moving, distance, run = 0) {
       const dt = t - lastTime
       lastTime = t
-      weight = MathUtils.clamp(weight + dt * (walking ? 8 : -7), 0, 1)
+      weight = MathUtils.clamp(weight + dt * (moving ? 8 : -7), 0, 1)
+      const stride = mix(walkStride, runStride, run)
       phase = weight === 0 ? 0 : (phase + distance / (scale * stride)) % 1
-      pose(t, ease(weight), phase)
+      pose(t, ease(weight), phase, run)
     },
   }
 }
