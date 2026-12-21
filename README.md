@@ -1,6 +1,6 @@
 # 射手村与射手村北部小山
 
-HTML + Three.js 单人漫游 Demo。模型、地表纹理和音效在本地生成，不需要 API 密钥或素材服务器。
+HTML + Three.js 单人漫游 Demo。主角模型随游戏分发，地图、地表纹理和音效在本地生成，不需要 API 密钥或素材服务器。
 
 - 直接用支持 WebGL 2 的现代浏览器打开 `射手村.html`，建议启用硬件加速。
 - 首次进入和传送时，进度条按素材生成与首帧绘制阶段更新。网页版在进入对应地图时才下载该地图的场景代码。已访问的地图缓存在当前页面内，离开的场景暂停更新。
@@ -56,7 +56,8 @@ Node.js 22.12+，运行 `npm ci` 和 `npm run dev`。运行 `npm run build` 可�
 
 | 源码 | 内容 |
 | --- | --- |
-| [character/player-model.js](character/player-model.js) | 角色三维造型、面部绘制与分关节模型 |
+| [character/ink-full.glb](character/ink-full.glb) | 主角「版本二 · 饱满加强版」，含黑发、面部表情图集、白色基础短裤和蒙皮骨架 |
+| [character/player-model.js](character/player-model.js) | 主角加载、场景和装备界面的独立骨架、描边与换装 |
 | [character/player.js](character/player.js) | 待机呼吸、眨眼和按移动距离驱动的行走、奔跑、出拳与受击动作 |
 | [character/inventory.js](character/inventory.js) | 初始物品、背包格子与穿脱状态 |
 | [character/wardrobe.js](character/wardrobe.js) | 装备界面、可旋转的角色模型、穿搭保存 |
@@ -87,4 +88,4 @@ Node.js 22.12+，运行 `npm ci` 和 `npm run dev`。运行 `npm run build` 可�
 
 [在线体验射手村](https://2361297687.github.io/aetron/)
 
-主分支 `main` 保存源码。GitHub Pages 从 `gh-pages` 分支根目录发布。更新时运行 `npm run build`，将 `dist/index.html` 和完整的 `dist/assets/` 一同发布，保留 `.nojekyll`。另将 `dist/射手村.html` 同步到主分支根目录。该离线版内嵌全部脚本，运行时按需生成场景。
+主分支 `main` 保存源码。GitHub Pages 从 `gh-pages` 分支根目录发布。更新时运行 `npm run build`，将 `dist/index.html` 和完整的 `dist/assets/` 一同发布，保留 `.nojekyll`。另将 `dist/射手村.html` 同步到主分支根目录。该离线版内嵌角色模型和全部脚本，运行时按需生成场景。

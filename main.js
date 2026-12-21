@@ -7,7 +7,7 @@ import { portal } from './map/portal.js'
 import { villageGate, gateRadius, touchesGate } from './map/gates.js'
 import { bounds, bridgeAt } from './map/layout.js'
 import { wardrobe } from './character/wardrobe.js'
-import { hero, moveSpeed } from './character/player.js'
+import { loadHero, moveSpeed } from './character/player.js'
 import { navigation } from './map/navigation.js'
 import { PI, TAU, cos, sin, V, group, paint } from './art.js'
 const canvas = document.querySelector('#world'),
@@ -51,12 +51,17 @@ actors.add(scene.children[0].clone())
 const key = sun.clone()
 key.castShadow = false
 actors.add(key)
-const player = hero(actors),
+let player, pos, equipment, isRunning
+async function initPlayer() {
+  const hero = await loadHero()
+  player = hero(actors)
   pos = player.root.position
-player.root.traverse((o) => {
-  o.castShadow = false
-  o.receiveShadow = false
-})
+  equipment = wardrobe(hero, (gear) => {
+    player.equip(gear)
+    area?.hunt?.battle.equip(player.weapon)
+  })
+  isRunning = controls(() => area, pos, go)
+}
 const dir = new V(1, Math.sqrt(2 / 3), 1).normalize()
 function resize() {
   const width = canvas.clientWidth,
@@ -139,6 +144,7 @@ async function buildMap(name, progress) {
 export async function prepareMap(name, progress, enter) {
   enterMap = enter
   const first = !area
+  if (first) await initPlayer()
   if (area) {
     area.hunt?.active(false)
     scene.remove(area.root)
@@ -327,11 +333,6 @@ function updateHud() {
   track(area, pos, player.root.rotation.y, path)
   area.hunt?.updateHud(camera)
 }
-const equipment = wardrobe((gear) => {
-  player.equip(gear)
-  area?.hunt?.battle.equip(player.weapon)
-})
-const isRunning = controls(() => area, pos, go)
 let run = 0,
   last = performance.now(),
   t = 0
@@ -368,7 +369,9 @@ if (import.meta.env.DEV)
   window.game = {
     renderer,
     camera,
-    pos,
+    get pos() {
+      return pos
+    },
     get route() {
       return area.route
     },

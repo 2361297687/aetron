@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { hero } from './player.js'
 import { items, capacity, inventory } from './inventory.js'
 import { weapons } from './weapons.js'
 
@@ -7,7 +6,7 @@ const storageKey = 'aetron.gear.v1'
 const $ = (id) => document.getElementById(id)
 
 // Render only the character when an item or the viewing angle changes.
-function portrait(canvas) {
+function portrait(canvas, hero) {
   const scene = new T.Scene()
   const key = new T.DirectionalLight(0xfff5e3, 2.21)
   key.position.set(-3, 6, 5)
@@ -59,7 +58,7 @@ function portrait(canvas) {
   }
 }
 
-export function wardrobe(onChange) {
+export function wardrobe(hero, onChange) {
   const panel = $('wardrobe'),
     gear = $('gear'),
     bag = $('bag')
@@ -140,7 +139,7 @@ export function wardrobe(onChange) {
     lastClick = null
     panel.showModal()
     update()
-    showCharacter ??= portrait($('mannequin'))
+    showCharacter ??= portrait($('mannequin'), hero)
     showCharacter(state.equipped)
   }
   $('useItem').onclick = toggle

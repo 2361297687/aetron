@@ -59,7 +59,7 @@ export function shortKnife(elbow) {
   shape(parts, blade, (_, i) => colors[i], 0, 0, 0, 1, 1, 1, 0.43)
   const item = bake(parts, elbow, false)
   item.name = 'knife'
-  item.position.set(0, -11.3, 0.38)
+  item.position.set(-0.4, -10.2, 1.95)
   return item
 }
 

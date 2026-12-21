@@ -6,7 +6,11 @@ import { build } from 'vite'
 const { output } = await build({
   base: './',
   logLevel: 'error',
-  build: { write: false, rollupOptions: { output: { inlineDynamicImports: true } } },
+  build: {
+    assetsInlineLimit: () => true,
+    write: false,
+    rollupOptions: { output: { inlineDynamicImports: true } },
+  },
 })
 const page = output.find((f) => f.fileName === 'index.html').source
 const script = output.find((f) => f.isEntry).code

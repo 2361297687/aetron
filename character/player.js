@@ -3,9 +3,9 @@ import { slashPose } from './weapons.js'
 import { punchPose } from './punch.js'
 import { MathUtils } from 'three'
 import { PI, TAU, cos, sin, group } from '../art.js'
-import { makeBody, legSegment } from './player-model.js'
+import { loadCharacter, makeBody, legSegment } from './player-model.js'
 
-const scale = 0.019
+const scale = 0.0201
 // Travel over a full left/right gait cycle, in sculpt units.
 const walkStride = 46,
   runStride = 78
@@ -13,7 +13,8 @@ const mix = MathUtils.lerp
 const ease = (x) => MathUtils.smoothstep(x, 0, 1)
 
 export function moveSpeed(run) {
-  return mix(walkStride * 2.34, runStride * 2.8, run) * scale
+  // World units per second, independent of the character mesh scale.
+  return mix(2.04516, 4.1496, run)
 }
 
 // Ankle target follows the ground backwards at the same speed as the hip
@@ -61,9 +62,14 @@ function step(u, run) {
   return { y, z, pitch }
 }
 
-export function hero(scene) {
+export async function loadHero() {
+  const template = await loadCharacter()
+  return (scene) => hero(scene, template)
+}
+
+function hero(scene, template) {
   const root = group(scene)
-  const { hips, belt, chest, head, blink, limbs, dress } = makeBody(root)
+  const { hips, belt, chest, head, blink, limbs, dress } = makeBody(root, template)
   const knife = shortKnife(limbs.find((l) => l.s === -1).elbow)
   const trace = bladeTrail(root, knife)
   let weapon = 'fist'
@@ -98,7 +104,7 @@ export function hero(scene) {
     belt.rotation.y += cut * turn * 0.29
     chest.rotation.order = 'YXZ'
     chest.rotation.set(
-      0.112 + 0.021 * amount + 0.157 * sprint,
+      0.035 + 0.041 * amount + 0.157 * sprint,
       amount * (0.135 + 0.112 * run) * twist,
       -0.036 * sway + 0.009 * breath,
     )
@@ -109,9 +115,9 @@ export function hero(scene) {
     chest.rotation.z -= cut * turn * 0.15
     chest.scale.y = 1 + breath * 0.016 * (1 - amount)
     // Keep the jaw close to the neck as the torso leans into a stride.
-    head.position.set(0, 41.68, -4.1 - 0.58 * amount - 2.18 * sprint)
+    head.position.set(0, 18.8, -0.55 - 0.44 * amount - 1.12 * sprint)
     head.rotation.set(
-      0.051 + 0.034 * sprint - chest.rotation.x + 0.013 * breath - 0.024 * amount * cos(2 * w),
+      -0.056 + 0.034 * sprint - chest.rotation.x + 0.013 * breath - 0.024 * amount * cos(2 * w),
       -chest.rotation.y * 0.72 + 0.035 * sin(time * 1.94),
       0.024 * sway,
     )
@@ -121,11 +127,11 @@ export function hero(scene) {
       const swing = cos(u * TAU + 0.44 * run)
       shoulder.rotation.order = 'ZXY'
       shoulder.rotation.set(
-        mix(0.19 + 0.026 * breath, 0.197 + (0.531 + 0.316 * run) * swing, amount),
+        mix(0.084 + 0.026 * breath, 0.197 + (0.531 + 0.316 * run) * swing, amount),
         0,
         s * (0.435 + 0.018 * breath - 0.131 * amount),
       )
-      elbow.rotation.x = mix(-0.206, -0.56 - 0.78 * run + 0.29 * swing, amount)
+      elbow.rotation.x = mix(-0.136, -0.56 - 0.78 * run + 0.29 * swing, amount)
       elbow.rotation.z = -s * 0.049
       if (fight) {
         const strike = s === hand ? punch : 0
