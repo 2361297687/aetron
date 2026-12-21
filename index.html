@@ -394,27 +394,77 @@
         -webkit-text-stroke:.18em #813010;
         filter:drop-shadow(0 2px 0 #351709);
       }
+      #game[inert] {visibility:hidden}
       #loader {
-        position: fixed;
-        inset: 0;
-        display: grid;
-        align-content: center;
-        justify-items: center;
-        background: radial-gradient(circle at 50% 42%, #fffad6, #f9d990);
-        color: #603822;
-        font-size: 18px;
-        letter-spacing: 3px;
+        position:fixed;
+        inset:0;
+        display:grid;
+        place-items:center;
+        overflow:hidden;
+        background:linear-gradient(#55bcfc,#a3e5ff 43%,#fff6bb 74%,#b8e745);
+        text-align:center;
       }
-      #loader svg {
-        width: 115px;
-        position: static;
-        animation: hop 1s ease-in-out infinite alternate;
+      #loader[hidden] {display:none}
+      #landscape {
+        position:absolute;
+        inset:0;
+        width:100%;
+        height:100%;
       }
-      @keyframes hop {
-        to {
-          transform: translateY(-12px) rotate(-6deg);
-        }
+      #loadingPanel {
+        position:relative;
+        display:grid;
+        justify-items:center;
+        gap:clamp(10px,2vh,20px);
+        width:min(420px,85vw);
+        transform:translateY(-5vh);
       }
+      #loadingPanel svg {
+        width:clamp(75px,18vh,145px);
+        filter:drop-shadow(0 6px 0 #45270d30) drop-shadow(0 0 16px #fff6b3);
+        animation:hop .85s ease-in-out infinite alternate;
+      }
+      @keyframes hop {to {transform:translateY(-9%) rotate(-6deg)}}
+      #loadingText {
+        margin:0;
+        color:#fffbdd;
+        letter-spacing:1px;
+        font:900 clamp(17px,4.8vw,24px)/1.4 'Microsoft YaHei',sans-serif;
+        -webkit-text-stroke:.24em #552e18;
+        paint-order:stroke fill;
+        filter:drop-shadow(0 3px #47230f6e);
+      }
+      #progress {
+        position:relative;
+        width:100%;
+        height:32px;
+        padding:4px;
+        border:2px solid #462110;
+        border-radius:20px;
+        background:linear-gradient(#421e12,#764127);
+        box-shadow:0 3px #392115,inset 0 0 0 2px #ffce73,0 5px 9px #42210a55;
+      }
+      #progress::before {
+        content:"";
+        display:block;
+        width:var(--progress,0%);
+        height:100%;
+        border-radius:15px;
+        background:repeating-linear-gradient(-55deg,#ffffff20 0 9px,transparent 9px 18px),
+          linear-gradient(#ffed96,#ffbf19 46%,#f8820a 55%,#ffae24);
+        box-shadow:inset 0 1px #fffdba,inset 0 -2px #be510b;
+      }
+      #percent {
+        position:absolute;
+        inset:0;
+        font:900 16px/28px sans-serif;
+        letter-spacing:1px;
+        color:#fff8d7;
+        -webkit-text-stroke:3px #54270d;
+        paint-order:stroke fill;
+      }
+      #retry {border-radius:24px;width:auto;padding:0 26px;font:inherit}
+      @media(prefers-reduced-motion: reduce){#loadingPanel svg{animation:none}}
       #wardrobe {
         --line:#361a11;
         --honey:#ffd783;
@@ -640,6 +690,7 @@
     </style>
   </head>
   <body>
+    <div id="game" inert>
     <canvas id="world" aria-label="射手村，点击地面移动"></canvas>
     <span id="gateName" aria-hidden="true">传送口</span>
     <div hidden id="hunt"></div>
@@ -830,12 +881,103 @@
       </div>
       <p>双击物品穿戴或卸下 <b>·</b> 拖动角色旋转</p>
     </dialog>
-    <div id="loader"><p>正在进入射手村…</p></div>
+    </div>
+    <div id="loader">
+      <svg id="landscape" viewBox="0 0 1440 810" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="grass" x2=".15" y2="1">
+            <stop stop-color="#edfa70"/><stop offset=".46" stop-color="#aadc37"/><stop offset="1" stop-color="#60b12f"/>
+          </linearGradient>
+          <linearGradient id="roof" x2=".25" y2="1">
+            <stop stop-color="#ffca24"/><stop offset=".54" stop-color="#ff8015"/><stop offset="1" stop-color="#d3480a"/>
+          </linearGradient>
+          <g id="cloud" fill="white">
+            <path d="M0 45Q3 21 36 26C40-7 97-12 109 18Q148 6 156 39Q178 36 190 52H5Z"/>
+            <ellipse cx="163" cy="65" rx="37" ry="4"/>
+          </g>
+          <g id="spruce" stroke-linejoin="round" stroke="#387337" stroke-width="2">
+            <path fill="#906037" d="M-6 0L-3-39H4L7 0Z"/>
+            <path fill="#258654" d="M0-129Q-9-45-43-26Q-3-8 42-24Q11-58 0-129Z"/>
+            <path fill="#66b534" d="M0-141Q-13-73-36-60L-20-57L-18-50L-2-54L13-48L14-55L34-57Q11-91 0-141Z"/>
+            <path fill="#badb36" d="M0-149Q-11-104-25-88L-10-90L-4-82L6-89L23-87Q5-115 0-149Z"/>
+          </g>
+          <g id="cottage" stroke-linejoin="round" stroke="#723619" stroke-width="4">
+            <path fill="#ffeac2" d="M-70 0L-59-105H64L77 0Z"/>
+            <path fill="#e9bc84" stroke="none" d="M40-100H62L74-2H49Z"/>
+            <path fill="#9d4c1d" d="M-27 0V-36A26 26 0 0 1 25-36V0Z"/>
+            <circle fill="#ffca27" cx="13" cy="-23" r="5" stroke-width="2"/>
+            <path fill="url(#roof)" d="M-96-89Q-108-111-57-146C-42-158-37-188-2-188C38-188 43-151 69-135Q122-90 85-82Q-4-104-79-82Q-91-80-96-89Z"/>
+            <path fill="#ffc13d" d="M-40-52Q-28-82 1-80Q32-80 39-52L27-48Q-1-74-27-48Z"/>
+            <g fill="#ffdb41" stroke="none">
+              <ellipse cx="-40" cy="-130" rx="17" ry="10" transform="rotate(-28 -40 -130)"/>
+              <ellipse cx="12" cy="-169" rx="12" ry="7"/>
+              <ellipse cx="40" cy="-116" rx="18" ry="12"/>
+              <circle cx="-68" cy="-103" r="6"/>
+            </g>
+            <circle cx="49" cy="-46" r="13" fill="#79cbee"/>
+            <path d="M36-46H62M49-59V-33" stroke-width="3"/>
+          </g>
+          <g id="daisy">
+            <path d="M0 3Q0 26-17 27Q-22 9 0 21Q3 4 19 8Q12 22 1 19" fill="#58a529" stroke="#378436" stroke-width="2"/>
+            <path d="M0-5C7-24 20-9 9-3C29-4 21 13 7 6C11 23-8 21-5 7C-22 18-24-3-10-3C-24-13-6-22 0-5Z" fill="#fffdf0"/>
+            <circle r="6" fill="#ffad18"/>
+          </g>
+        </defs>
+        <g opacity=".78">
+          <use href="#cloud" transform="translate(-60 96) scale(1.8)"/>
+          <use href="#cloud" transform="translate(320 140) scale(.92)"/>
+          <use href="#cloud" transform="translate(780 55) scale(.7)"/>
+          <use href="#cloud" transform="translate(885 228) scale(1.23)"/>
+          <use href="#cloud" transform="translate(1200 108) scale(1.86)"/>
+        </g>
+        <path fill="#80cde3" d="M0 463L191 293L245 345L360 233L507 432L552 400L715 524L974 330L1011 360L1155 229L1322 411L1440 319V810H0Z"/>
+        <path fill="#effff2" d="M302 289L360 233L421 316L374 288L352 306L340 279ZM1074 303L1155 229L1234 315L1172 289L1150 311L1127 279Z"/>
+        <path fill="#60b59e" d="M0 401Q161 350 392 464Q459 375 733 487Q1148 356 1440 425V810H0Z"/>
+        <path fill="#78bc44" d="M0 495Q217 333 683 557Q927 421 1440 505V810H0Z"/>
+        <use href="#spruce" transform="translate(441 505) scale(.6)"/>
+        <use href="#spruce" transform="translate(481 524) scale(.84)"/>
+        <use href="#spruce" transform="translate(925 553) scale(.61)"/>
+        <use href="#spruce" transform="translate(968 535) scale(.82)"/>
+        <use href="#spruce" transform="translate(1013 526) scale(.57)"/>
+        <path fill="url(#grass)" d="M0 511Q321 412 712 579Q1050 417 1440 528V810H0Z"/>
+        <use href="#spruce" transform="translate(1275 572) scale(1.35)"/>
+        <use href="#cottage" transform="translate(1145 571) scale(.89)"/>
+        <use href="#spruce" transform="translate(187 585) scale(1.4)"/>
+        <use href="#cottage" transform="translate(309 598) scale(1.1)"/>
+        <path fill="url(#grass)" d="M0 570Q370 553 705 661Q1043 511 1440 574V810H0Z"/>
+        <path fill="#f4bf62" d="M710 579Q541 611 729 658Q845 691 461 810H954Q1049 693 810 652Q623 620 740 579Z"/>
+        <path fill="#ffe6a1" d="M710 579Q551 613 735 654Q881 691 493 810H885Q1046 699 796 654Q614 618 740 579Z"/>
+        <g fill="#eeb657">
+          <ellipse cx="755" cy="685" rx="15" ry="4"/><ellipse cx="816" cy="705" rx="21" ry="6"/>
+          <ellipse cx="688" cy="762" rx="30" ry="8"/><ellipse cx="790" cy="787" rx="22" ry="7"/>
+          <ellipse cx="679" cy="620" rx="8" ry="3"/>
+        </g>
+        <use href="#spruce" transform="translate(1367 697) scale(2.94)"/>
+        <use href="#spruce" transform="translate(60 743) scale(3.5)"/>
+        <use href="#spruce" transform="translate(158 756) scale(1.83)"/>
+        <path fill="#66ad2e" d="M0 637Q200 606 572 810H0ZM1440 617Q1143 660 931 810H1440Z"/>
+        <use href="#daisy" transform="translate(445 685) scale(.68)"/>
+        <use href="#daisy" transform="translate(507 729) scale(1.15)"/>
+        <use href="#daisy" transform="translate(559 698) scale(.6)"/>
+        <use href="#daisy" transform="translate(1004 664) scale(.92)"/>
+        <use href="#daisy" transform="translate(1072 698) scale(1.2)"/>
+        <use href="#daisy" transform="translate(1161 736) scale(1.9)"/>
+        <use href="#daisy" transform="translate(332 769) scale(1.7)"/>
+      </svg>
+      <div id="loadingPanel">
+        <p id="loadingText" role="status">正在进入射手村。。。</p>
+        <div id="progress" role="progressbar" aria-labelledby="loadingText" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="percent">0%</span></div>
+        <button id="retry" hidden>重新加载</button>
+      </div>
+    </div>
     <script>
       const emblem = document.querySelector('#badge').cloneNode(true)
       emblem.removeAttribute('id')
-      document.getElementById('loader').prepend(emblem)
+      emblem.setAttribute('aria-hidden','true')
+      emblem.querySelector('linearGradient').id='loadingCap'
+      emblem.querySelector('[fill="url(#cap)"]').setAttribute('fill','url(#loadingCap)')
+      document.getElementById('loadingPanel').prepend(emblem)
     </script>
-    <script type="module" src="/main.js"></script>
+    <script type="module" src="/loading.js"></script>
   </body>
 </html>

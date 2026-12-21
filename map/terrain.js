@@ -55,7 +55,7 @@ function pebble(x, z, w, h, side = false) {
   layer(-0.02, '#fff1bd')
   layer(0, pick(['#f7dda8', '#f6d8a5', '#eac28c', '#f5cd93', '#f9dfa7']))
 }
-function base() {
+export async function paintGround(progress) {
   c.fillStyle = '#90c83b'
   c.fillRect(west, north, east - west, south - north)
   // A repeating, seamless painted swatch avoids thousands of off-road strokes.
@@ -82,7 +82,9 @@ function base() {
   }
   for (let x = west; x < east; x += 9)
     for (let z = north; z < south; z += 9) c.drawImage(patch, x, z, 9, 9)
+  await progress(16)
   for (let i = 0; i < 580000; i++) {
+    if (i && i % 145000 === 0) await progress(16 + (3 * i) / 145000)
     const x = rand(west, east),
       z = rand(north, south),
       d = road(x, z)
@@ -99,6 +101,7 @@ function base() {
           : pick(['#eab86e', '#efc67e', '#efc47b', '#f8cd87']),
       )
   }
+  await progress(28)
   for (let i = 0; i < 242000; i++) {
     const x = rand(west, east),
       z = rand(north, south),
@@ -124,6 +127,7 @@ function base() {
           pebble(laneX(x, i) + v, i, rand(0.2, 0.31), rand(0.08, 0.17), true)
     }
   }
+  await progress(32)
   for (let a = west; a < east; a += 0.74)
     for (let b = north; b < south; b += 0.52) {
       const x = a + rand(-0.09, 0.09),
@@ -138,7 +142,6 @@ function base() {
     oval(x, z, r() * 0.027 + 0.005, 0.013, pick(['#3826042b', '#ffffd840']))
   }
 }
-base()
 export function ground(scene) {
   const texture = new T.CanvasTexture(can)
   texture.colorSpace = T.SRGBColorSpace

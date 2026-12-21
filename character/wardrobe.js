@@ -158,6 +158,7 @@ export function wardrobe(onChange) {
       panel.close()
   }
   window.addEventListener('keydown', (e) => {
+    if (document.getElementById('game').inert) return
     if (e.code !== 'KeyB' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
     if (panel.open) panel.close()
     else if (!document.querySelector('dialog[open]')) open()

@@ -1,6 +1,6 @@
 // Horizontal cross-sections of vertical bodies, in world units.
 export const heroRadius = 0.49
-export const mushroomRadius = 0.85
+export const mushroomRadius = 0.76
 export const contact = heroRadius + mushroomRadius
 
 // Clip a step at the first contact, even if both endpoints lie outside.

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node offline.js",
+    "build": "vite build --base ./ && node offline.js",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -29,6 +29,7 @@ export function flowerModel() {
     40,
   )
   const hat = group(base, 0, 1.055, -0.137)
+  hat.scale.set(1.18, 1.1, 1.18)
   hat.rotation.set(-0.35, 0.05, -0.073)
   const profile = [
     [0.001, 0.075],
@@ -166,6 +167,7 @@ function flowerFaces() {
 
 export function flowerView(parent, { model, faces }, monster, index) {
   const root = group(parent)
+  root.scale.setScalar(0.895)
   const body = model.clone()
   const support = group(root)
   support.add(body)

@@ -20,6 +20,7 @@ import { tree, crown, tuft, blade, leaf, bloom } from './garden.js'
 import {
   hillHeight,
   hillsideOpen,
+  hillsidePlantable,
   hillBounds,
   ridges,
   toWorld,
@@ -124,7 +125,7 @@ function waypost(p) {
   tuft(p, 0.32, 0, 0, 0.55, true)
   bells(group(p, -0.53, 0, 0.09))
 }
-function meadow(parent) {
+async function meadow(parent, progress) {
   const size = 100
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 3072
@@ -141,9 +142,11 @@ function meadow(parent) {
   }
   const glazes = ['#ffe54439', '#cfef4955', '#389b283f', '#22953630', '#ffff7c4f']
   for (let i = 0; i < 86000; i++) {
+    if (i && i % 21500 === 0) await progress(12 + (i / 21500) * 3)
     const w = 0.045 + r() ** 4 * 1.67
     dab(rand(-50, 50), rand(-50, 50), w, w * 0.61, pick(glazes), rand(-0.75, 0.75))
   }
+  await progress(24)
   for (let i = 0; i < 232000; i++) {
     const u = rand(-50, 50),
       v = rand(-50, 50),
@@ -160,6 +163,7 @@ function meadow(parent) {
     }
   }
   for (let i = 0; i < 148000; i++) {
+    if (i % 37000 === 0) await progress(29 + (i / 37000) * 3)
     const u = rand(-50, 50),
       v = rand(-50, 50),
       d = trail(u, v)
@@ -178,6 +182,7 @@ function meadow(parent) {
         rand(-1, 1),
       )
   }
+  await progress(41)
   const geometry = new T.PlaneGeometry(size, size, 400, 400)
   geometry.rotateX(-PI / 2)
   const pos = geometry.attributes.position
@@ -252,10 +257,10 @@ function cliff(parent, ridge) {
   }
 }
 
-export function hills(root) {
+export async function hills(root, progress) {
   const valley = group(root)
   valley.rotation.y = PI / 4
-  const { ground, shadow } = meadow(valley)
+  const { ground, shadow } = await meadow(valley, progress)
   const blocks = [],
     props = []
   const models = new Map()
@@ -276,7 +281,11 @@ export function hills(root) {
     if (height) props.push({ x, z, obj, rad: radius * scale, height: height * scale, base: y })
     shadow(u, v, scale * (height ? 1.59 : 0.71))
   }
-  for (const ridge of ridges) cliff(valley, ridge)
+  for (const [i, ridge] of ridges.entries()) {
+    await progress(48 + i * 4)
+    cliff(valley, ridge)
+  }
+  await progress(60)
   // Compose the entry clearing around the branching path.
   place(waypost, -8.72, 4.25, 1.04, 3, 0.46, -0.16)
   place(waypost, 4.65, -3.08, 0.96, 3, 0.46, 0.19)
@@ -295,7 +304,7 @@ export function hills(root) {
     [2.41, -8.42, 0.84, 1],
     [-16, -11.96, 1.17, 1],
   ])
-    place(evergreen ? pine : tree, u, v, s, evergreen ? 6.78 : 5.78, 0.46)
+    place(evergreen ? pine : tree, u, v, s, evergreen ? 6.78 : 5.78, 0.22)
   for (let i = 0; i < 760; i++) {
     const u = rand(-39, 39),
       v = rand(-41, 38)
@@ -303,13 +312,13 @@ export function hills(root) {
     if (
       (u > -16 && u < 6 && v > -9 && v < 12) ||
       trail(u, v) < 2.66 ||
-      !hillsideOpen(x, z) ||
+      !hillsidePlantable(x, z) ||
       ridges.some((q) => Math.abs(edge(u, q) - v) < 1.6) ||
       blocks.some((pt) => Math.hypot(x - pt.x, z - pt.z) < 3.52)
     )
       continue
     const evergreen = r() < 0.62
-    place(evergreen ? pine : tree, u, v, rand(0.57, 1.18), evergreen ? 6.78 : 5.78, 0.46)
+    place(evergreen ? pine : tree, u, v, rand(0.57, 1.18), evergreen ? 6.78 : 5.78, 0.22)
   }
   const blue = (p) => bells(p, true)
   for (const [u, v] of [
@@ -323,7 +332,8 @@ export function hills(root) {
   ]) {
     place(bells, u, v, 1.08, 0, 0)
   }
-  for (let i = -36; i < 36; i += 6)
+  for (let i = -36; i < 36; i += 6) {
+    if ((i + 36) % 12 === 0) await progress(66 + ((i + 36) / 12) * 3)
     for (let j = -36; j < 36; j += 6) {
       const p = group()
       const density = Math.abs(i) < 24 && Math.abs(j) < 24 ? 64 : 23
@@ -334,7 +344,7 @@ export function hills(root) {
           [x, z] = toWorld(u, v)
         if (
           trail(u, v) < rand(1.29, 1.83) ||
-          !hillsideOpen(x, z) ||
+          !hillsidePlantable(x, z) ||
           Math.hypot(x - hillGate.x, z - hillGate.z) < 2.11
         )
           continue
@@ -370,6 +380,7 @@ export function hills(root) {
       }
       if (p.children.length) bake(p, valley, false)
     }
+  }
   return {
     root,
     ground,

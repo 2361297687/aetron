@@ -1,13 +1,10 @@
 import { controls, showArea } from './ui.js'
 import * as T from 'three'
 import { contact } from './monster/contact.js'
-import { hunt } from './monster/hunt.js'
-import { hills } from './map/hills.js'
 import { minimap } from './map/minimap.js'
 import { portal } from './map/portal.js'
 import { villageGate, gateRadius, touchesGate } from './map/gates.js'
 import { bounds, bridgeAt } from './map/layout.js'
-import { village } from './map/village.js'
 import { wardrobe } from './character/wardrobe.js'
 import { hero, moveSpeed } from './character/player.js'
 import { navigation } from './map/navigation.js'
@@ -26,7 +23,8 @@ const sun = new T.DirectionalLight(0xfff5e3, 2.21)
 sun.position.set(-11, 34, 17)
 scene.add(sun)
 Object.assign(sun.shadow.camera, { left: -56, right: 56, top: 56, bottom: -56, near: 0.5, far: 96 })
-sun.shadow.mapSize.set(4096, 4096)
+const shadowSize = innerWidth < 760 ? 2048 : 4096
+sun.shadow.mapSize.set(shadowSize, shadowSize)
 sun.shadow.normalBias = 0.029
 sun.shadow.bias = -0.00021
 sun.castShadow = true
@@ -36,20 +34,9 @@ function prepare(data) {
   data.route = navigation(blocks, bounds, walkable)
   return data
 }
-const villageRoot = group(scene)
-const villageData = prepare({
-  ...village(villageRoot),
-  root: villageRoot,
-  bounds,
-  height: (x, z) => (bridgeAt(x, z) ? 0.079 : 0),
-  gate: villageGate,
-  spawn: [0, 21],
-  name: '射手村',
-  subtitle: 'ARCHER VILLAGE',
-})
-const { time, motors, smoke } = villageData
-let area = villageData,
-  hillData
+const maps = new Map()
+let area, enterMap
+
 // Keep the player legible even behind a fence, an eave, or a canopy.
 const actors = new T.Scene()
 actors.add(scene.children[0].clone())
@@ -108,23 +95,71 @@ const dialog = document.getElementById('mapDialog'),
 const ray = new T.Raycaster(),
   floor = new T.Plane(new V(0, 1, 0), 0)
 let path = []
-function transfer() {
-  if (!hillData) {
-    hillData = prepare(hills(group(scene)))
-    hillData.hunt = hunt(hillData, pos)
+async function buildMap(name, progress) {
+  const root = group()
+  if (name === villageGate.destination) {
+    const [{ hills }, { hunt }] = await Promise.all([
+      import('./map/hills.js'),
+      import('./monster/hunt.js'),
+    ])
+    await progress(12)
+    const data = await hills(root, progress)
+    await progress(85)
+    prepare(data)
+    data.hunt = hunt(data, pos)
+    return data
   }
-  area.root.visible = false
-  area = area === villageData ? hillData : villageData
-  area.root.visible = true
-  renderer.shadowMap.needsUpdate = true
-  path = []
-  const [x, z] = area.spawn
-  pos.set(x, area.height(x, z), z)
-  player.root.rotation.y = Math.PI
-  hillData.hunt.active(area === hillData)
-  hillData.hunt.battle.equip(player.weapon)
-  showArea(area)
+  const { village } = await import('./map/village.js')
+  await progress(12)
+  const data = await village(root, progress)
+  await progress(86)
+  return prepare({
+    ...data,
+    root,
+    bounds,
+    height: (x, z) => (bridgeAt(x, z) ? 0.079 : 0),
+    gate: villageGate,
+    spawn: [0, 21],
+    name: '射手村',
+    subtitle: 'ARCHER VILLAGE',
+    animate: villageAnimation(root, data),
+  })
 }
+
+// During a transfer the old frame loop stops. Only the active map is
+// attached to the scene, so cached maps have no matrix or animation updates.
+export async function prepareMap(name, progress, enter) {
+  enterMap = enter
+  const first = !area
+  if (area) {
+    area.hunt?.active(false)
+    scene.remove(area.root)
+  }
+  path = []
+  let next = maps.get(name)
+  if (!next) {
+    next = await buildMap(name, progress)
+    maps.set(name, next)
+  } else await progress(60)
+  area = next
+  scene.add(area.root)
+  renderer.shadowMap.needsUpdate = true
+  const [x, z] = first ? [0, 0] : area.spawn
+  pos.set(x, area.height(x, z), z)
+  if (!first) player.root.rotation.y = Math.PI
+  area.hunt?.active(true)
+  area.hunt?.battle.equip(player.weapon)
+  showArea(area)
+  align(feet, x, z, 0.034)
+  await progress(92)
+  // Draw the map, equipped character, labels and minimap under the cover.
+  render(0)
+  return () => {
+    last = performance.now()
+    requestAnimationFrame(frame)
+  }
+}
+
 function align(marker, x, z, lift) {
   const h = area.height
   marker.position.set(x, h(x, z) + lift, z)
@@ -211,8 +246,8 @@ function travel(distance) {
     }
     step -= allowed
     if (touchesGate(area.gate, x, z, pos.x, pos.z)) {
-      transfer()
-      break
+      enterMap(area.gate.destination)
+      return null
     }
     if (allowed < requested) {
       // A moving mushroom crossed the planned route. Stop at contact before
@@ -255,17 +290,29 @@ function follow() {
     if (obj.children[2]) obj.children[2].visible = !hidden
   }
 }
-const puff = new T.SphereGeometry(1, 9, 7)
-const wisps = smoke.flatMap((pt) =>
-  Array.from({ length: 4 }, (_, j) => {
-    const o = new T.Mesh(
-      puff,
-      new T.MeshBasicMaterial({ color: 0xfffbe5, transparent: true, depthWrite: false }),
-    )
-    villageRoot.add(o)
-    return { pt, j, o }
-  }),
-)
+function villageAnimation(villageRoot, { time, motors, smoke }) {
+  const puff = new T.SphereGeometry(1, 9, 7)
+  const wisps = smoke.flatMap((pt) =>
+    Array.from({ length: 4 }, (_, j) => {
+      const o = new T.Mesh(
+        puff,
+        new T.MeshBasicMaterial({ color: 0xfffbe5, transparent: true, depthWrite: false }),
+      )
+      villageRoot.add(o)
+      return { pt, j, o }
+    }),
+  )
+  return (t) => {
+    time.value = t
+    motors.forEach((o) => (o.rotation.z = t * 0.38 + 0.37))
+    for (const { pt, j, o } of wisps) {
+      const a = (t * 0.37 + j / 4) % 1
+      o.position.set(pt.x + a * 0.68, pt.y + a * 1.96, pt.z - a * 0.42)
+      o.scale.setScalar(0.12 + 0.29 * a)
+      o.material.opacity = 0.42 * (1 - a)
+    }
+  }
+}
 const track = minimap(document.getElementById('minimap'))
 const gateName = document.getElementById('gateName')
 const screenPoint = new T.Vector3()
@@ -279,7 +326,7 @@ function updateHud() {
 }
 const equipment = wardrobe((gear) => {
   player.equip(gear)
-  area.hunt?.battle.equip(player.weapon)
+  area?.hunt?.battle.equip(player.weapon)
 })
 const isRunning = controls(() => area, pos, go)
 let run = 0,
@@ -293,21 +340,19 @@ function frame(now) {
     run = T.MathUtils.clamp(run + dt * (isRunning() ? 5 : -5), 0, 1)
     area.hunt?.battle.update(dt, fighter)
     travelled = travel(dt * moveSpeed(run))
+    if (travelled === null) return
     t += dt
   }
+  render(travelled)
+  requestAnimationFrame(frame)
+}
+function render(travelled) {
+  area.animate?.(t)
   area.hunt?.animate(t)
   area.portal.update(t)
-  time.value = t
   player.animate(t, path.length > 0, travelled, run, area.hunt?.battle)
-  motors.forEach((o) => (o.rotation.z = t * 0.38 + 0.37))
   goal.visible = path.length > 0 && !area.hunt?.battle.target
   pointer.position.y = 0.48 + 0.12 * sin(t * 6)
-  for (const { pt, j, o } of wisps) {
-    const a = (t * 0.37 + j / 4) % 1
-    o.position.set(pt.x + a * 0.68, pt.y + a * 1.96, pt.z - a * 0.42)
-    o.scale.setScalar(0.12 + 0.29 * a)
-    o.material.opacity = 0.42 * (1 - a)
-  }
   follow()
   renderer.autoClear = true
   renderer.render(scene, camera)
@@ -315,10 +360,7 @@ function frame(now) {
   renderer.clearDepth()
   renderer.render(actors, camera)
   updateHud()
-  requestAnimationFrame(frame)
 }
-frame(last)
-document.getElementById('loader').remove()
 if (import.meta.env.DEV)
   window.game = {
     renderer,

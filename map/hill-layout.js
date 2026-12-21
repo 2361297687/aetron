@@ -38,12 +38,25 @@ export function elevation(u, v) {
   return y
 }
 export const hillHeight = (x, z) => elevation((x - z) * k, (x + z) * k)
-export function hillsideOpen(x, z) {
+// Scenery keeps its original distribution. Leave the newly accessible
+// shoulders of the passes free of extra trees and undergrowth.
+export function hillsidePlantable(x, z) {
   const u = (x - z) * k,
     v = (x + z) * k
   for (const ridge of ridges) {
     const w = span(u, ridge)
     if (w < 3.12 && abs(edge(u, ridge) - v) < w + 0.44) return false
+  }
+  return true
+}
+export function hillsideOpen(x, z) {
+  const u = (x - z) * k,
+    v = (x + z) * k
+  for (const ridge of ridges) {
+    const width = span(u, ridge)
+    // The wide transition bands are grassy inclines. Only protect the
+    // steep central strip alongside the actual rock faces.
+    if (width < 1.48 && abs(edge(u, ridge) - v) < 0.83 + (width - 0.39) * 0.4) return false
   }
   return true
 }

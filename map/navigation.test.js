@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { hillBounds, hillsideOpen } from './hill-layout.js'
+import { edge, hillBounds, hillsideOpen, ridges, toWorld } from './hill-layout.js'
 import { villageGate, gateRadius } from './gates.js'
 import { contact } from '../monster/contact.js'
 import { navigation } from './navigation.js'
@@ -47,10 +47,27 @@ test('crossings line up with the bridge decks', () => {
   assert.deepEqual(previous, { x: 18, z: 11 })
 })
 
+test('all five pass shoulders can be crossed while rock faces block passage', () => {
+  const hills = navigation([], hillBounds, hillsideOpen)
+  for (const ridge of ridges) {
+    for (const pass of ridge.passes) {
+      const u = pass - 3.8
+      const v = edge(u, ridge)
+      const [x, z] = toWorld(u, v - 0.7)
+      const [tx, tz] = toWorld(u, v + 0.7)
+      assert.ok(hills.clear({ x, z }, { x: tx, z: tz }))
+      const [wx, wz] = toWorld(pass - 6, edge(pass - 6, ridge))
+      assert.equal(hills.clear({ x: wx, z: wz }, { x: wx, z: wz }), false)
+    }
+  }
+  // The old blocked corner at the foot of the incline is now accessible.
+  assert.ok(hills.clear({ x: -6.25, z: 1 }, { x: -8.75, z: 3.75 }))
+})
+
 test('a diagonal cannot skim the blocked corner on the hillside', () => {
   const hills = navigation([], hillBounds, hillsideOpen)
-  const a = { x: -6.25, z: 1 }
-  const b = { x: -8.75, z: 3.75 }
+  const a = { x: -4.75, z: -8.75 }
+  const b = { x: -2.25, z: -6 }
   assert.equal(hills.clear(a, b), false)
   assert.equal(hills.clear(b, a), false)
   const path = hills(a, b.x, b.z)
@@ -68,7 +85,7 @@ test('a diagonal cannot skim the blocked corner on the hillside', () => {
 
 test('replanning from a blocked edge lets the player out without opening the terrain', () => {
   const hills = navigation([], hillBounds, hillsideOpen)
-  const stuck = { x: -6.364354374979373, z: 1.1257898124773105 }
+  const stuck = { x: -4.635, z: -8.6235 }
   assert.equal(hills.clear(stuck, stuck), false)
   const obstacles = [{ x: 0.75, z: 6.5 }]
   for (const [x, z] of [

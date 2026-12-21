@@ -17,7 +17,7 @@ import {
   shape,
 } from '../art.js'
 import { villageGate } from './gates.js'
-import { ao, bridge, ground } from './terrain.js'
+import { ao, bridge, ground, paintGround } from './terrain.js'
 import { bounds, leftBank, rightBank, road } from './layout.js'
 import { tuft, shroom, blade, tree, crown } from './garden.js'
 import { house, cottage, tower, lodge } from './buildings.js'
@@ -138,7 +138,9 @@ function cow(p) {
   )
   ball(p, dark, 0.209, 0.47, -1.18, 0.09, 0.15, 0.09)
 }
-export function village(scene) {
+export async function village(scene, progress) {
+  await paintGround(progress)
+  await progress(37)
   const blocks = [],
     props = [],
     houses = [],
@@ -230,6 +232,7 @@ export function village(scene) {
   home(2.75, -6.5, 0.55, 0, 1, 'broadcast', '广播站')
   home(-22.32, -5.63, 1.06, 0, 1, 'tower', '橙顶花塔')
   home(23.21, -5.17, 0.28, 0, 1, 'lodge', '木梁花舍')
+  await progress(43)
   home(-9.15, -9.15, 0.785, 2, 1.02, 'mill', '风车牧场')
   home(-10.7, 10.9, 1.78, 0, 0.99)
   home(20.16, -21.72, 0.31, 1, 1.02, 'mill', '河畔风车')
@@ -252,6 +255,7 @@ export function village(scene) {
     [47, -21.93, 1.2, 2, 0.87],
   ])
     home(...lot)
+  await progress(50)
   place(mailbox, -3.49, 3.36, 0.96, 0.42, 0.91)
   place(mailbox, 5.43, -4.15, 0.65, 0.4, 0.93)
   place(signpost, 3.45, 3.41, 0.785, 0.32, 1, 2.2)
@@ -343,6 +347,7 @@ export function village(scene) {
     rail(x - 3, z + 2.4, 0, 6)
     for (let j = -2; j <= 2; j++) obstacle(x + 1.24 * j, z, 1.6)
   }
+  await progress(55)
   const trees = []
   for (let j = 0; j < 4; j++) {
     const birch = group()
@@ -401,7 +406,8 @@ export function village(scene) {
   bridge(scene)
   const entrances = houses.map(({ door: [x, z] }) => ({ x, z, rad: 1.02 }))
   // Garden beds and wildflowers are distributed in local batches for culling.
-  for (let i = -50; i < 58; i += 6)
+  for (let i = -50; i < 58; i += 6) {
+    if ((i + 50) % 18 === 0) await progress(60 + ((i + 50) / 18) * 4)
     for (let j = -44; j < 44; j += 6) {
       const p = group()
       const density =
@@ -452,6 +458,8 @@ export function village(scene) {
       }
       bake(p, scene, false)
     }
+  }
+  await progress(84)
   const bed = group()
   for (let j = 0; j < 115; j++) {
     const a = rand(0, TAU),
