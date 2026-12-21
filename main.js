@@ -257,17 +257,25 @@ function travel(dt) {
   }
   const turn = Math.atan2(dx, dz) - player.root.rotation.y
   speed = pace(speed, moveSpeed(run), dt, remaining, turn)
-  const distance = speed * dt
-  let step = distance
-  while (step > 0 && path.length) {
+  // Spend a flat-ground distance budget across waypoints. Collision and
+  // planted feet use the actual horizontal distance covered instead.
+  let budget = speed * dt
+  let travelled = 0
+  while (budget > 0 && path.length) {
     const x = pos.x,
       z = pos.z
     const dest = path[0],
       dx = dest.x - pos.x,
       dz = dest.z - pos.z,
       d = Math.hypot(dx, dz)
-    if (d > 0) player.face(Math.atan2(dx, dz))
-    const requested = Math.min(d, step)
+    if (!d) {
+      path.shift()
+      continue
+    }
+    player.face(Math.atan2(dx, dz))
+    const mid = Math.min(budget, d) / (2 * d)
+    const scale = area.paceScale?.(x + dx * mid, z + dz * mid, dx / d, dz / d) ?? 1
+    const requested = Math.min(d, budget * scale)
     const allowed = area.hunt?.battle.playerStep(dest, requested) ?? requested
     if (d <= allowed) {
       pos.set(dest.x, 0, dest.z)
@@ -276,7 +284,8 @@ function travel(dt) {
       pos.x += (dx * allowed) / d
       pos.z += (dz * allowed) / d
     }
-    step -= allowed
+    travelled += allowed
+    budget = d <= allowed ? budget - allowed / scale : 0
     if (touchesGate(area.gate, x, z, pos.x, pos.z)) {
       enterMap(area.gate.destination)
       return null
@@ -292,7 +301,7 @@ function travel(dt) {
   }
   if (!path.length) speed = 0
   pos.y = area.height(pos.x, pos.z)
-  return distance - step
+  return travelled
 }
 const ghost = paint.clone()
 ghost.transparent = true

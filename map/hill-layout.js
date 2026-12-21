@@ -1,5 +1,5 @@
 // Ridge coordinates run across the camera (u) and downhill towards it (v).
-import { extent } from './extent.js'
+import { extent, projectedDistance } from './extent.js'
 export { toWorld } from './extent.js'
 const { sin, cos, abs, hypot, min, max, SQRT1_2: k } = Math
 export const hillBounds = extent(37.5, -35, 29)
@@ -37,6 +37,23 @@ export function elevation(u, v) {
   return y
 }
 export const hillHeight = (x, z) => elevation((x - z) * k, (x + z) * k)
+
+// Sample along the actual path, not the direction the character is still
+// turning towards. The fixed footprint smooths the bottom and crest of a ramp.
+export function hillPace(x, z, dx, dz) {
+  const radius = 0.32
+  const ahead = hillHeight(x + dx * radius, z + dz * radius)
+  const behind = hillHeight(x - dx * radius, z - dz * radius)
+  const grade = (ahead - behind) / (2 * radius)
+  const slope = ease((abs(grade) - 0.04) / 0.46)
+  const pace = grade > 0 ? 1 - 0.12 * slope : 1 + 0.08 * slope
+  // At 30° a step on a ramp can cover twice the screen distance of a
+  // flat step. Use the same distance correction in both directions. Never
+  // shorten a step's cost below its physical length on foreshortened paths.
+  const stretch = projectedDistance(dx, grade, dz) / projectedDistance(dx, 0, dz)
+  return pace / max(hypot(1, grade), stretch)
+}
+
 // Scenery keeps its original distribution. Leave the newly accessible
 // shoulders of the passes free of extra trees and undergrowth.
 export function hillsidePlantable(x, z) {

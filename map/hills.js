@@ -20,6 +20,7 @@ import {
 import { tree, crown, tuft, blade, leaf, bloom } from './garden.js'
 import {
   hillHeight,
+  hillPace,
   hillsideOpen,
   hillsidePlantable,
   hillBounds,
@@ -421,6 +422,7 @@ export async function hills(root, progress) {
     bounds: hillBounds,
     walkable: hillsideOpen,
     height: hillHeight,
+    paceScale: hillPace,
     gate: hillGate,
     name: '射手村北部小山',
     subtitle: 'NORTHERN HILLS',
