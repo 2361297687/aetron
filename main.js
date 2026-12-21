@@ -1,10 +1,11 @@
 import { controls, showArea } from './ui.js'
 import * as T from 'three'
+import { contact } from './monster/contact.js'
 import { hunt } from './monster/hunt.js'
 import { hills } from './map/hills.js'
 import { minimap } from './map/minimap.js'
 import { portal } from './map/portal.js'
-import { villageGate, touchesGate } from './map/gates.js'
+import { villageGate, gateRadius, touchesGate } from './map/gates.js'
 import { bounds, bridgeAt } from './map/layout.js'
 import { village } from './map/village.js'
 import { wardrobe } from './character/wardrobe.js'
@@ -146,6 +147,26 @@ function go(x, z) {
   area.hunt?.battle.cancel()
   walk(x, z)
 }
+const resetDialog = document.getElementById('resetDialog')
+document.getElementById('reset').onclick = () => resetDialog.showModal()
+document.getElementById('cancelReset').onclick = () => resetDialog.close()
+document.getElementById('confirmReset').onclick = () => {
+  const battle = area.hunt?.battle
+  const hazards = [{ ...area.gate, rad: gateRadius + 0.02 }]
+  for (const m of battle?.monsters ?? []) {
+    if (m.hp) hazards.push({ x: m.x, z: m.z, rad: contact + 0.02 })
+  }
+  const safe = area.route.nearestSafe(pos, hazards)
+  if (safe) {
+    battle?.cancel()
+    fighter.stop()
+    pos.set(safe.x, area.height(safe.x, safe.z), safe.z)
+    goal.visible = false
+    align(feet, pos.x, pos.z, 0.034)
+    follow()
+  }
+  resetDialog.close()
+}
 function walk(x, z) {
   path = area.hunt ? area.hunt.battle.pathTo(x, z) : area.route(pos, x, z)
   if (path.length) {
@@ -268,7 +289,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
   let travelled = 0
-  if (!dialog.open && !equipment.open) {
+  if (!dialog.open && !equipment.open && !resetDialog.open) {
     run = T.MathUtils.clamp(run + dt * (isRunning() ? 5 : -5), 0, 1)
     area.hunt?.battle.update(dt, fighter)
     travelled = travel(dt * moveSpeed(run))

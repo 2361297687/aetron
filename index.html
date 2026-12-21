@@ -193,7 +193,7 @@
         height: 23px;
         color: #ffde8c;
       }
-      #inventory, #run {
+      #inventory, #reset, #run {
         position: fixed;
         bottom: max(28px, env(safe-area-inset-bottom));
         right: 24px;
@@ -209,11 +209,25 @@
       }
       #inventory {left:24px;right:auto}
       #inventory svg {width:31px;height:31px}
-      #run svg {
+      #reset svg, #run svg {
         width: 26px;
         height: 26px;
       }
-      #run[aria-pressed="true"] {
+      #reset {
+        bottom:calc(max(28px, env(safe-area-inset-bottom)) + 60px);
+      }
+      #resetDialog {width:min(352px,92vw);padding:25px 18px 21px}
+      #resetDialog h2 {margin:4px 0 21px;letter-spacing:1px;font-size:18px}
+      #resetDialog button {
+        width:40%;
+        height:42px;
+        margin:0 5px;
+        padding:0;
+        font:inherit;
+        border-radius:18px;
+        touch-action:manipulation;
+      }
+      #confirmReset, #run[aria-pressed="true"] {
         background: linear-gradient(#ffe184, #ff9b22);
         color: #52260f;
         text-shadow: 0 1px #ffe89f;
@@ -270,7 +284,7 @@
           right: 12px;
           gap: 8px;
         }
-        #inventory, #run {
+        #inventory, #reset, #run {
           bottom: max(14px, env(safe-area-inset-bottom));
           right: 12px;
           height: 44px;
@@ -279,6 +293,7 @@
           gap: 4px;
         }
         #inventory {left:12px;right:auto}
+        #reset {bottom:calc(max(14px, env(safe-area-inset-bottom)) + 54px)}
         #tip {
           font-size: 13px;
           bottom: 14px;
@@ -305,6 +320,9 @@
       }
       @media (max-width: 540px) {
         #tip {bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px)}
+      }
+      @media (max-width: 370px) {
+        #tip {bottom:calc(max(14px,env(safe-area-inset-bottom)) + 112px)}
       }
       @media (max-width: 380px) {
         header h1 {font-size:17px;letter-spacing:1px}
@@ -684,6 +702,13 @@
       <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#icon-bag"/></svg>
       背包
     </button>
+    <button id="reset" aria-haspopup="dialog" aria-controls="resetDialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 10a8.5 8.5 0 1 1 1.4 7M4 4v6h6"/>
+        <circle cx="12.5" cy="12.5" r="2.5" fill="#ffce63" stroke="none"/>
+      </svg>
+      复位
+    </button>
     <button id="run" aria-pressed="false" aria-keyshortcuts="Shift">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="16" cy="4" r="2.5" fill="currentColor" stroke="none" />
@@ -763,6 +788,11 @@
         </symbol>
       </defs>
     </svg>
+    <dialog id="resetDialog" aria-labelledby="resetQuestion">
+      <h2 id="resetQuestion">是否移动到最近安全位置？</h2>
+      <button id="cancelReset" autofocus>取消</button>
+      <button id="confirmReset">确定</button>
+    </dialog>
     <dialog id="wardrobe" aria-labelledby="gearTitle">
       <h2 id="gearTitle">装备与背包</h2>
       <button id="closeGear" aria-label="关闭背包" autofocus>

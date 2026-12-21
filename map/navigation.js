@@ -21,25 +21,65 @@ export function navigation(blocks, bounds = villageBounds, walkable = clearOfRiv
   }
   for (const b of blocks) block(terrain, b, b.rad + 0.32)
   function clear(x, z, u, v, grid = terrain) {
-    const steps = Math.max(1, Math.ceil(Math.hypot(u - x, v - z) * 12))
-    for (let j = 0; j <= steps; j++)
-      if (!grid[index(x + ((u - x) * j) / steps, z + ((v - z) * j) / steps)]) return false
+    // Walk the exact sequence of grid crossings. Sampling a long segment at
+    // fixed intervals can skip a blocked corner and strand a moving actor.
+    const x0 = (x - west) * 4,
+      z0 = (z - north) * 4
+    const endX = Math.round((u - west) * 4),
+      endZ = Math.round((v - north) * 4)
+    let col = Math.round(x0),
+      row = Math.round(z0)
+    if (
+      col < 0 ||
+      col >= w ||
+      row < 0 ||
+      row >= h ||
+      endX < 0 ||
+      endX >= w ||
+      endZ < 0 ||
+      endZ >= h ||
+      !grid[col + row * w]
+    )
+      return false
+    const sx = Math.sign(endX - col),
+      sz = Math.sign(endZ - row)
+    const dx = Math.abs(u - x) * 4,
+      dz = Math.abs(v - z) * 4
+    let nextX = 0.5 + sx * (col - x0),
+      nextZ = 0.5 + sz * (row - z0)
+    while (col !== endX || row !== endZ) {
+      const crossX = col === endX ? Infinity : nextX * dz
+      const crossZ = row === endZ ? Infinity : nextZ * dx
+      const i = col + row * w
+      // A diagonal through a vertex needs both adjacent cells open, like A*.
+      if (crossX <= crossZ) {
+        if (!grid[i + sx]) return false
+        col += sx
+        nextX++
+      }
+      if (crossZ <= crossX) {
+        if (!grid[i + sz * w]) return false
+        row += sz
+        nextZ++
+      }
+      if (!grid[col + row * w]) return false
+    }
     return true
   }
   function route(from, x, z, obstacles = [], radius = 0) {
     // Only the moving actor's search sees temporary obstacles. This keeps
     // static line-of-sight tests and later searches independent.
-    const grid = obstacles.length ? terrain.slice() : terrain
+    const start = index(from.x, from.z)
+    const grid = obstacles.length || !terrain[start] ? terrain.slice() : terrain
     for (const obj of obstacles) block(grid, obj, radius + 0.02)
     x = Math.max(west, Math.min(east, x))
     z = Math.max(north, Math.min(south, z))
-    const start = index(from.x, from.z),
-      parent = new Int32Array(n).fill(-1),
+    const parent = new Int32Array(n).fill(-1),
       cost = new Float32Array(n).fill(Infinity),
       closed = new Uint8Array(n)
-    // At contact the rounded starting cell can fall inside a body. Allow
-    // departure, then check the first edge from the exact world position.
-    if (obstacles.length) grid[start] = terrain[start]
+    // A stranded actor may leave its own cell. Never open that tile for
+    // other searches or let an escape path cut through the next obstacle.
+    if (grid !== terrain) grid[start] = 1
     let goal = index(x, z),
       best = Infinity
     const score = (i) => Math.hypot(px(i) - x, pz(i) - z)
@@ -86,7 +126,7 @@ export function navigation(blocks, bounds = villageBounds, walkable = clearOfRiv
             continue
           const g = cost[a] + (dx && dz ? 1.414214 : 1)
           if (cost[b] <= g) continue
-          if (a === start && obstacles.length && !safe(from.x, from.z, b)) continue
+          if (a === start && !safe(from.x, from.z, b)) continue
           if (!isFinite(cost[b])) pending.push(b)
           cost[b] = g
           parent[b] = a
@@ -98,7 +138,10 @@ export function navigation(blocks, bounds = villageBounds, walkable = clearOfRiv
       const dx = px(b) - u,
         dz = pz(b) - v
       for (const o of obstacles) {
-        const t = Math.max(0, Math.min(1, ((o.x - u) * dx + (o.z - v) * dz) / (dx * dx + dz * dz)))
+        const along = (o.x - u) * dx + (o.z - v) * dz
+        // As in availableStep, allow separation when already in contact.
+        if (along <= 0) continue
+        const t = Math.min(1, along / (dx * dx + dz * dz))
         if (Math.hypot(o.x - u - dx * t, o.z - v - dz * t) < radius - 1e-12) return false
       }
       return clear(u, v, px(b), pz(b), grid)
@@ -117,6 +160,58 @@ export function navigation(blocks, bounds = villageBounds, walkable = clearOfRiv
       chain.length = k
     }
     return path
+  }
+  // Reset must work even if there is no path out of the current cell. Find
+  // the main walkable region after excluding live bodies and the portal.
+  route.nearestSafe = (from, hazards = []) => {
+    const grid = terrain.slice()
+    for (const hazard of hazards) block(grid, hazard, hazard.rad)
+    const start = index(from.x, from.z)
+    const queue = new Int32Array(n)
+    let largest = 0,
+      nearest = null
+    const directions = [-1, 1, -w, w]
+    for (let seed = 0; seed < n; seed++) {
+      if (grid[seed] !== 1) continue
+      let count = 1,
+        best = Infinity,
+        candidate = null
+      grid[seed] = 2
+      queue[0] = seed
+      for (let j = 0; j < count; j++) {
+        const i = queue[j]
+        const col = i % w
+        for (const offset of directions) {
+          if ((offset === -1 && col === 0) || (offset === 1 && col === w - 1)) continue
+          const neighbor = i + offset
+          if (grid[neighbor] !== 1) continue
+          grid[neighbor] = 2
+          queue[count++] = neighbor
+        }
+        // Leave room to take a step in every direction after landing.
+        if (i === start || col === 0 || col === w - 1) continue
+        const d = (px(i) - from.x) ** 2 + (pz(i) - from.z) ** 2
+        if (d >= best) continue
+        if (
+          !grid[i - 1] ||
+          !grid[i + 1] ||
+          !grid[i - w] ||
+          !grid[i + w] ||
+          !grid[i - w - 1] ||
+          !grid[i - w + 1] ||
+          !grid[i + w - 1] ||
+          !grid[i + w + 1]
+        )
+          continue
+        best = d
+        candidate = { x: px(i), z: pz(i) }
+      }
+      if (candidate && count > largest) {
+        largest = count
+        nearest = candidate
+      }
+    }
+    return nearest
   }
   // Melee and pursuit must respect the same cliffs and props as movement.
   route.clear = (a, b) => clear(a.x, a.z, b.x, b.z)
