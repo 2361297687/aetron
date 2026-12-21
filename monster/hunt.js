@@ -2,11 +2,40 @@ import * as T from 'three'
 import { encounter, maxHealth } from './combat.js'
 import { flowerModel, flowerView } from './flower.js'
 
+// In a head-on fight the cap can completely cover the hands and face.
+// Fade just the overlapping area, retaining the enemy silhouette and depth.
+function guardMaterial(source, hero) {
+  const material = source.clone()
+  material.transparent = true
+  material.onBeforeCompile = (shader, renderer) => {
+    source.onBeforeCompile(shader, renderer)
+    shader.uniforms.heroPosition = { value: hero }
+    shader.vertexShader =
+      'uniform vec3 heroPosition; varying vec2 offsetToHero;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        offsetToHero = mvPosition.xy - (viewMatrix * vec4(heroPosition + vec3(0.,1.13,0.),1.)).xy;`,
+      )
+    shader.fragmentShader =
+      'varying vec2 offsetToHero;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        diffuseColor.a *= mix(.12, 1., smoothstep(.39, .76, length(offsetToHero)));
+        #include <opaque_fragment>`,
+      )
+  }
+  return material
+}
+
 // Each hillside has one simulation. The HTML labels share the same projected
 // world positions as the moving monsters and are also touch targets.
 export function hunt(area, hero) {
   const battle = encounter(area, hero)
-  const model = flowerModel()
+  const flower = flowerModel()
+  const solid = flower.model.children.map((mesh) => mesh.material)
+  const faded = solid.map((material) => guardMaterial(material, hero))
   const hud = document.getElementById('hunt')
   const point = new T.Vector3()
   function place(node, x, y, z) {
@@ -22,7 +51,7 @@ export function hunt(area, hero) {
     return node
   }
   const views = battle.monsters.map((m, index) => {
-    const view = flowerView(area.root, model, m, index)
+    const view = flowerView(area.root, flower, m, index)
     const label = document.createElement('button')
     label.className = 'enemy'
     label.type = 'button'
@@ -44,7 +73,17 @@ export function hunt(area, hero) {
     return true
   }
   function animate(t) {
-    for (const view of views) view.animate(t, battle.target === view.m, area.height)
+    for (const view of views) {
+      const { m, body } = view
+      view.animate(t, battle.target === m, area.height)
+      const dx = m.x - hero.x,
+        dz = m.z - hero.z
+      const inFront = dx + dz > 0 && Math.hypot(dx, dz) < 3
+      const [paint, ink] = battle.combat && inFront ? faded : solid
+      const [surface, outline, face] = body.children
+      surface.material = face.material = paint
+      outline.material = ink
+    }
   }
   function updateHud(cam) {
     camera = cam
@@ -73,6 +112,13 @@ export function hunt(area, hero) {
       if (!impact.hidden) {
         impact.textContent = String(m.lastDamage)
         place(impact, x, y + 2.02 + (0.36 - m.hit) * 2.5, z)
+        // Send damage numbers to the side when looking straight down the attack line.
+        const dx = ((point.x - hx) * innerWidth) / 2
+        const gap = 19 + (0.54 * innerWidth * cam.zoom) / (cam.right - cam.left)
+        if (battle.combat && Math.abs(dx) < gap) {
+          const side = dx < 0 ? -1 : 1
+          impact.style.left = ((1 + hx) * innerWidth) / 2 + side * gap + 'px'
+        }
       }
     }
   }

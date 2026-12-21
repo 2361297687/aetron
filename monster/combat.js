@@ -84,7 +84,8 @@ export function encounter(area, hero, spawns = homes, random = Math.random) {
   const { route, height } = area
   const close = (a, b, r) =>
     distance(a, b) <= r && Math.abs(height(a.x, a.z) - height(b.x, b.z)) < 1 && route.clear(a, b)
-  let destination
+  let destination,
+    guardRemaining = 0
   function cancel() {
     state.windup = 0
     state.target = null
@@ -92,12 +93,16 @@ export function encounter(area, hero, spawns = homes, random = Math.random) {
   function reset() {
     cancel()
     Object.assign(state, { hit: 0, cooldown: 0, lastWeapon: null })
+    state.combat = false
+    guardRemaining = 0
     monsters.forEach(restore)
   }
   reset()
   function equip(key) {
     if (state.weapon === key) return
     state.weapon = key
+    state.combat = false
+    guardRemaining = 0
     // Cancel an unfinished swing, but never bypass recovery with a swap.
     state.windup = 0
     state.lastWeapon = null
@@ -148,7 +153,7 @@ export function encounter(area, hero, spawns = homes, random = Math.random) {
       height,
     )
   }
-  function update(dt, player) {
+  function simulate(dt, player) {
     state.hit = Math.max(0, state.hit - dt)
     state.cooldown = Math.max(0, state.cooldown - dt)
     for (const m of monsters) {
@@ -214,6 +219,15 @@ export function encounter(area, hero, spawns = homes, random = Math.random) {
       target.state = 'dead'
       cancel()
     }
+  }
+  function update(dt, player) {
+    simulate(dt, player)
+    // Stay ready between strikes and briefly after the last hit. Selecting a
+    // distant target raises the guard without provoking a neutral mushroom.
+    if (state.weapon !== 'fist') return
+    const contactNow = state.hit > 0 || (state.lastWeapon === 'fist' && state.cooldown > 0)
+    guardRemaining = contactNow ? 2 : Math.max(0, guardRemaining - dt)
+    state.combat = !!state.target || guardRemaining > 0
   }
   return Object.assign(state, { update, select, reset, cancel, equip, pathTo, playerStep })
 }

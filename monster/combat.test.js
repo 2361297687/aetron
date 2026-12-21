@@ -328,3 +328,46 @@ test('knife winds up to one side, crosses at impact, and lowers to guard', () =>
   assert.equal(slashPose(null).weight, 0)
   assert.equal(slashPose(null).trail, false)
 })
+
+test('unarmed guard covers approach, alternating strikes and recovery before returning to idle', () => {
+  const { fight, hero, m, tick } = setup()
+  assert.equal(fight.combat, false)
+  hero.x = -3
+  fight.select(m)
+  tick(4)
+  assert.equal(fight.combat, true)
+  assert.equal(m.hp, 100)
+  hero.x = 0
+  const hands = []
+  for (let i = 0; i < 60 && m.hp; i++) {
+    const hp = m.hp
+    tick(1)
+    if (hp !== m.hp) hands.push(fight.hand)
+    assert.equal(fight.combat, true)
+  }
+  assert.deepEqual(hands, [-1, 1, -1, 1])
+  tick(28)
+  assert.equal(fight.combat, true)
+  tick(25)
+  assert.equal(fight.combat, false)
+})
+
+test('swapping to the knife or leaving the area drops guard, being hit unarmed raises it', () => {
+  const { fight, m, tick } = setup()
+  fight.select(m)
+  tick(2)
+  fight.equip('knife')
+  tick(8)
+  assert.equal(fight.combat, false)
+  fight.cancel()
+  fight.equip('fist')
+  tick(1)
+  assert.equal(fight.combat, false)
+  tick(10)
+  assert.ok(fight.hit > 0)
+  assert.equal(fight.combat, true)
+  fight.reset()
+  assert.equal(fight.combat, false)
+  tick(1)
+  assert.equal(fight.combat, false)
+})

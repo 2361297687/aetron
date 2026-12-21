@@ -256,8 +256,8 @@ export function makeBody(root, template) {
   face.material.map.needsUpdate = true
   // A little fill keeps the eyes readable beneath the fringe at 30 degrees.
   face.material.color.multiplyScalar(1.14)
-  function blink(closed) {
-    face.material.map.offset.y = closed ? 0.5 : 0
+  function setExpression(frame) {
+    face.material.map.offset.set((frame % 3) / 3, Math.floor(frame / 3) / 4)
   }
   for (const mesh of rig.children) {
     if (!mesh.isSkinnedMesh) continue
@@ -320,5 +320,5 @@ export function makeBody(root, template) {
     }
   }
   dress(false, false)
-  return { hips, belt, chest, head, blink, limbs, dress }
+  return { hips, belt, chest, head, setExpression, limbs, dress }
 }

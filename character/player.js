@@ -1,10 +1,19 @@
 import { shortKnife, bladeTrail } from './knife.js'
 import { slashPose } from './weapons.js'
+import { expression } from './expression.js'
 import { punchPose } from './punch.js'
 import { MathUtils, Quaternion, Euler } from 'three'
 import { PI, TAU, cos, sin, group } from '../art.js'
 import { loadCharacter, makeBody } from './player-model.js'
-import { scale, walkStride, runStride, footing, maxHipHeight, legAngles } from './footing.js'
+import {
+  scale,
+  walkStride,
+  runStride,
+  footing,
+  maxHipHeight,
+  legAngles,
+  turnToward,
+} from './footing.js'
 
 const mix = MathUtils.lerp
 const ease = (x) => MathUtils.smoothstep(x, 0, 1)
@@ -21,7 +30,7 @@ export async function loadHero() {
 
 function hero(scene, template) {
   const root = group(scene)
-  const { hips, belt, chest, head, blink, limbs, dress } = makeBody(root, template)
+  const { hips, belt, chest, head, setExpression, limbs, dress } = makeBody(root, template)
   const knife = shortKnife(limbs.find((l) => l.s === -1).elbow)
   const trace = bladeTrail(root, knife)
   let weapon = 'fist'
@@ -29,41 +38,45 @@ function hero(scene, template) {
   root.rotation.y = PI / 4 - 0.46
   const footRotation = new Quaternion(),
     orientation = new Euler()
-  function pose(time, amount, phase, run = 0, fight, terrain) {
+  function pose(time, amount, phase, run = 0, fight, terrain, ready = fight?.combat ? 1 : 0) {
     const w = phase * TAU,
       breath = sin(time * 2.56)
-    const sway = amount * sin(w)
-    const walkHeight = 28.42 + 2.04 * sin(w) ** 2
-    const runHeight = 25.65 + 5.32 * sin(w - TAU * 0.112) ** 2
+    const sway = amount * sin(w + 0.12 + 0.51 * run)
+    const walkHeight = 27.62 + 2.86 * sin(w + 0.16) ** 2
+    const runHeight = 25.6 + 4.38 * sin(w - 0.87) ** 2
     const height = mix(30.78, mix(walkHeight, runHeight, run), amount)
     const sprint = run * amount
-    const twist = cos(w + 0.44 * run)
+    const twist = cos(w + 0.11 + 0.43 * run)
     // Wind up, drive the leading shoulder forward and retract the fist.
     const action = fight?.lastWeapon === weapon ? fight : null
     const { load: wind, drive: punch } = punchPose(weapon === 'fist' ? action : null)
     knife.visible = weapon === 'knife'
     const { weight: cut, sweep, trail } = slashPose(knife.visible ? action : null)
     const turn = 2 * sweep - 1
-    const flinch = fight ? sin((PI * fight.hit) / 0.35) : 0
+    const flinch = fight?.hit ? sin((PI * fight.hit) / 0.35) : 0
     const hand = fight?.hand ?? 1
+    const guard = knife.visible ? 0 : Math.max(ready, wind, punch)
+    const planted = guard * (1 - amount)
+    const bounce = sin(5.4 * time)
     hips.position.set(
-      -1.11 * sway,
-      height - 3.4 * wind - 1.4 * punch,
-      10 * punch - 3 * wind - 4 * flinch,
+      -(1.49 - 0.58 * run) * sway - 0.65 * planted * bounce,
+      height - planted * (2.1 + 0.32 * bounce) - 1.1 * wind - 0.7 * flinch,
+      5.5 * punch - 1.85 * wind - 2.15 * flinch,
     )
-    belt.rotation.y = -(0.093 + 0.048 * run) * twist * amount
-    belt.rotation.y += hand * (0.16 * wind - 0.24 * punch)
+    // The pelvis leads with the stepping leg. The opposite shoulder follows.
+    belt.rotation.y = (0.085 + 0.035 * run) * twist * amount
+    belt.rotation.y += hand * (0.12 * wind - 0.22 * punch) - 0.1 * planted
     hips.position.z += cut * (4 + 3 * sweep)
     hips.position.y -= cut * (2 + sweep)
     belt.rotation.y += cut * turn * 0.29
     chest.rotation.order = 'YXZ'
     chest.rotation.set(
-      0.035 + 0.041 * amount + 0.157 * sprint,
-      amount * (0.135 + 0.112 * run) * twist,
-      -0.036 * sway + 0.009 * breath,
+      0.035 + 0.043 * amount + 0.138 * sprint + 0.068 * planted,
+      -amount * (0.121 + 0.082 * run) * twist,
+      -0.029 * sway + 0.009 * breath,
     )
-    chest.rotation.x += 0.21 * punch - 0.09 * wind - 0.23 * flinch
-    chest.rotation.y += hand * (0.46 * wind - 0.61 * punch)
+    chest.rotation.x += 0.115 * punch - 0.06 * wind - 0.18 * flinch
+    chest.rotation.y += hand * (0.24 * wind - 0.4 * punch) - 0.13 * planted * (1 - punch)
     chest.rotation.y += cut * (0.17 + 0.57 * turn)
     chest.rotation.x += cut * (0.06 + 0.15 * turn)
     chest.rotation.z -= cut * turn * 0.15
@@ -71,14 +84,19 @@ function hero(scene, template) {
     // Keep the jaw close to the neck as the torso leans into a stride.
     head.position.set(0, 18.8, -0.55 - 0.44 * amount - 1.12 * sprint)
     head.rotation.set(
-      -0.056 + 0.034 * sprint - chest.rotation.x + 0.013 * breath - 0.024 * amount * cos(2 * w),
-      -chest.rotation.y * 0.72 + 0.035 * sin(time * 1.94),
-      0.024 * sway,
+      -0.056 +
+        0.046 * sprint +
+        0.025 * guard -
+        chest.rotation.x +
+        0.013 * breath -
+        0.014 * amount * cos(2 * w),
+      -chest.rotation.y * 0.87 + 0.035 * sin(time * 1.94) * (1 - guard),
+      0.019 * sway + 0.085 * flinch,
     )
-    blink((time + 1.8) % 4.66 < 0.116)
+    setExpression(expression(time, amount, sprint, guard, wind, punch, fight?.hit))
     for (const limb of limbs) {
       const u = (phase + (limb.s > 0 ? 0.5 : 0)) % 1
-      const target = footing(u, run, amount, limb.s, root.rotation.y, root.position, terrain)
+      const target = footing(u, run, amount, limb.s, root.rotation.y, root.position, terrain, guard)
       target.x -= hips.position.x + limb.hip.position.x
       target.z -= hips.position.z
       limb.target = target
@@ -86,25 +104,32 @@ function hero(scene, template) {
     }
     for (const { s, shoulder, elbow, hip, knee, ankle, deform, target } of limbs) {
       const u = (phase + (s > 0 ? 0.5 : 0)) % 1
-      const swing = cos(u * TAU + 0.44 * run)
-      shoulder.rotation.order = 'ZXY'
+      const swing = cos(u * TAU + 0.06 + 0.49 * run)
+      shoulder.rotation.order = guard || (knife.visible && s === -1) ? 'YXZ' : 'ZXY'
       shoulder.rotation.set(
-        mix(0.084 + 0.026 * breath, 0.197 + (0.531 + 0.316 * run) * swing, amount),
+        mix(0.084 + 0.026 * breath, 0.125 + 0.235 * run + (0.45 + 0.36 * run) * swing, amount),
         0,
-        s * (0.435 + 0.018 * breath - 0.131 * amount),
+        s * (0.435 + 0.018 * breath - 0.178 * amount),
       )
-      elbow.rotation.x = mix(-0.136, -0.56 - 0.78 * run + 0.29 * swing, amount)
+      elbow.rotation.x = mix(-0.136, -0.41 - 0.86 * run + (0.13 + 0.18 * run) * swing, amount)
       elbow.rotation.z = -s * 0.049
-      if (fight) {
+      if (guard > 0) {
+        // One hand extends along the line of attack, the other protects the jaw.
         const strike = s === hand ? punch : 0
-        const guard = s === hand ? wind : 0.58 * (wind + punch)
-        shoulder.rotation.x -= 1.88 * strike + 0.25 * guard + 0.38 * flinch
-        shoulder.rotation.z += s * (0.26 * guard + 0.28 * flinch)
-        elbow.rotation.x -= 1.36 * guard
+        const draw = s === hand ? wind : 0
+        const rock = 0.052 * bounce - 0.115 * amount * swing
+        const arm = -0.74 + rock - s * 0.096 + 0.31 * draw - 0.16 * flinch
+        shoulder.rotation.x = mix(shoulder.rotation.x, mix(arm, -1.66, strike), guard)
+        shoulder.rotation.y = s * guard * mix(-0.31 + 0.16 * draw, 0.12, strike)
+        shoulder.rotation.z =
+          s * mix(s * shoulder.rotation.z, mix(0.3 + 0.15 * draw, 0.09, strike), guard)
+        elbow.rotation.x = mix(elbow.rotation.x, mix(-1.87 + 0.09 * s - rock, -0.13, strike), guard)
+        elbow.rotation.z -= s * 0.12 * guard * (1 - strike)
       }
+      shoulder.rotation.x -= 0.34 * flinch * (1 - guard)
+      shoulder.rotation.z += s * 0.19 * flinch
       if (knife.visible && s === -1) {
         // Draw the arm out and back, then sweep diagonally in front of the torso.
-        shoulder.rotation.order = 'YXZ'
         shoulder.rotation.y = cut * (-0.02 + 0.93 * turn)
         shoulder.rotation.x = mix(-0.19 + 0.37 * amount * swing, -1.41 + 0.58 * turn, cut)
         shoulder.rotation.z = mix(-0.54, -0.28, cut)
@@ -134,7 +159,11 @@ function hero(scene, template) {
     }
     trace(time, trail)
   }
-  let phase = 0,
+  // Start in mid-support, with the left leg ready to step out of idle.
+  const start = 0.16
+  let facing = root.rotation.y,
+    phase = start,
+    guard = 0,
     weight = 0,
     lastTime = 0
   pose(0, 0, 0)
@@ -147,19 +176,27 @@ function hero(scene, template) {
       dress(!!top, !!bottom)
       weapon = equipped || 'fist'
       knife.visible = weapon === 'knife'
+      if (knife.visible) guard = 0
     },
     pose,
+    face(yaw) {
+      facing = yaw
+    },
     stop() {
+      facing = root.rotation.y
       weight = 0
-      phase = 0
+      phase = start
+      guard = 0
     },
     animate(t, moving, distance, run = 0, fight, terrain) {
       const dt = t - lastTime
       lastTime = t
-      weight = MathUtils.clamp(weight + dt * (moving ? 8 : -7), 0, 1)
+      root.rotation.y = turnToward(root.rotation.y, facing, dt, fight?.windup > 0)
+      weight = MathUtils.clamp(weight + dt * (moving && distance > 0 ? 6.5 : -6), 0, 1)
+      guard = MathUtils.clamp(guard + dt * (fight?.combat ? 8 : -3.6), 0, 1)
       const stride = mix(walkStride, runStride, run)
-      phase = weight === 0 ? 0 : (phase + distance / (scale * stride)) % 1
-      pose(t, ease(weight), phase, run, fight, terrain)
+      phase = weight === 0 ? start : (phase + distance / (scale * stride)) % 1
+      pose(t, ease(weight), phase, run, fight, terrain, ease(guard))
     },
   }
 }

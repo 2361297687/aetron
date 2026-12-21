@@ -8,6 +8,7 @@ import { villageGate, gateRadius, touchesGate } from './map/gates.js'
 import { trackShadow } from './character/shadow.js'
 import { bounds, villageHeight } from './map/layout.js'
 import { wardrobe } from './character/wardrobe.js'
+import { pace } from './character/footing.js'
 import { loadHero, moveSpeed } from './character/player.js'
 import { navigation } from './map/navigation.js'
 import { PI, TAU, cos, sin, V, group, paint } from './art.js'
@@ -101,7 +102,8 @@ const dialog = document.getElementById('mapDialog'),
   tip = document.querySelector('#tip')
 const ray = new T.Raycaster(),
   floor = new T.Plane(new V(0, 1, 0), 0)
-let path = []
+let path = [],
+  speed = 0
 async function buildMap(name, progress) {
   const root = group()
   if (name === villageGate.destination) {
@@ -147,6 +149,7 @@ export async function prepareMap(name, progress, enter) {
     scene.remove(area.root)
   }
   path = []
+  speed = 0
   let next = maps.get(name)
   if (!next) {
     next = await buildMap(name, progress)
@@ -189,7 +192,7 @@ const fighter = {
     if (path.length) path = []
   },
   face(yaw) {
-    player.root.rotation.y = yaw
+    player.face(yaw)
   },
 }
 function go(x, z) {
@@ -239,7 +242,22 @@ canvas.addEventListener('pointerdown', (e) => {
     : ray.ray.intersectPlane(floor, new V())
   if (target) go(target.x, target.z)
 })
-function travel(distance) {
+function travel(dt) {
+  if (!path.length) {
+    speed = 0
+    return 0
+  }
+  const dx = path[0].x - pos.x,
+    dz = path[0].z - pos.z
+  const remaining = path.length === 1 ? Math.hypot(dx, dz) : Infinity
+  if (remaining === 0) {
+    path.shift()
+    speed = 0
+    return 0
+  }
+  const turn = Math.atan2(dx, dz) - player.root.rotation.y
+  speed = pace(speed, moveSpeed(run), dt, remaining, turn)
+  const distance = speed * dt
   let step = distance
   while (step > 0 && path.length) {
     const x = pos.x,
@@ -248,7 +266,7 @@ function travel(distance) {
       dx = dest.x - pos.x,
       dz = dest.z - pos.z,
       d = Math.hypot(dx, dz)
-    player.root.rotation.y = Math.atan2(dx, dz)
+    if (d > 0) player.face(Math.atan2(dx, dz))
     const requested = Math.min(d, step)
     const allowed = area.hunt?.battle.playerStep(dest, requested) ?? requested
     if (d <= allowed) {
@@ -272,6 +290,7 @@ function travel(distance) {
       break
     }
   }
+  if (!path.length) speed = 0
   pos.y = area.height(pos.x, pos.z)
   return distance - step
 }
@@ -343,7 +362,7 @@ function frame(now) {
   if (!dialog.open && !equipment.open && !resetDialog.open) {
     run = T.MathUtils.clamp(run + dt * (isRunning() ? 5 : -5), 0, 1)
     area.hunt?.battle.update(dt, fighter)
-    travelled = travel(dt * moveSpeed(run))
+    travelled = travel(dt)
     if (travelled === null) return
     t += dt
   }
