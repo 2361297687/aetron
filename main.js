@@ -7,7 +7,7 @@ import { portal } from './map/portal.js'
 import { villageGate, touchesGate } from './map/gates.js'
 import { bounds, bridgeAt } from './map/layout.js'
 import { village } from './map/village.js'
-import { weapons } from './character/weapons.js'
+import { wardrobe } from './character/wardrobe.js'
 import { hero, moveSpeed } from './character/player.js'
 import { navigation } from './map/navigation.js'
 import { PI, TAU, cos, sin, V, group, paint } from './art.js'
@@ -102,7 +102,7 @@ const pointer = new T.Mesh(
 )
 goal.add(pointer)
 pointer.rotation.x = PI
-const dialog = document.querySelector('dialog'),
+const dialog = document.getElementById('mapDialog'),
   tip = document.querySelector('#tip')
 const ray = new T.Raycaster(),
   floor = new T.Plane(new V(0, 1, 0), 0)
@@ -256,15 +256,10 @@ function updateHud() {
   const y = (1 - screenPoint.y) * canvas.clientHeight * 0.5
   gateName.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
 }
-const switchWeapon = document.getElementById('weapon')
-switchWeapon.onclick = () => {
-  const next = player.weapon === 'fist' ? 'knife' : 'fist'
-  player.equip(next)
-  area.hunt?.battle.equip(next)
-  switchWeapon.dataset.weapon = next
-  switchWeapon.querySelector('strong').textContent = weapons[next].name
-  switchWeapon.title = '当前装备' + weapons[next].name
-}
+const equipment = wardrobe((gear) => {
+  player.equip(gear)
+  area.hunt?.battle.equip(player.weapon)
+})
 const isRunning = controls(() => area, pos, go)
 let run = 0,
   last = performance.now(),
@@ -273,7 +268,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
   let travelled = 0
-  if (!dialog.open) {
+  if (!dialog.open && !equipment.open) {
     run = T.MathUtils.clamp(run + dt * (isRunning() ? 5 : -5), 0, 1)
     area.hunt?.battle.update(dt, fighter)
     travelled = travel(dt * moveSpeed(run))

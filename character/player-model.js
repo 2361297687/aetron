@@ -1,7 +1,7 @@
 // Character proportions are in sculpt units (the whole figure is about 100 high).
 // +Y points up, +Z points out of the face. All the body sections have closed backs.
 import * as T from 'three'
-import { PI, TAU, sin, cos, group, shape, bake, tube } from '../art.js'
+import { PI, TAU, sin, cos, group, shape, bake, box, tube } from '../art.js'
 
 const skin = 0xffdfc6,
   peach = 0xf6af8d,
@@ -92,7 +92,9 @@ function skullPoint(theta, y) {
       next = skull[Math.min(i + 1, skull.length - 1)]
     const m = (b[k] - prev[k]) / (b[0] - prev[0]),
       n = (next[k] - a[k]) / (next[0] - a[0])
-    return T.MathUtils.lerp(a[k], b[k], smooth(t)) + t * (1 - t) * (b[0] - a[0]) * (m * (1 - t) - n * t)
+    return (
+      T.MathUtils.lerp(a[k], b[k], smooth(t)) + t * (1 - t) * (b[0] - a[0]) * (m * (1 - t) - n * t)
+    )
   }
   const x = interp(1) * sin(theta)
   const z = interp(3) + interp(2) * signedPower(cos(theta), 1.19)
@@ -179,7 +181,13 @@ function portrait(closed) {
       c.fillStyle = gradient(6.25, 14.4, '#968987', '#f1e9e8', '#fffdfc')
       c.fillRect(3, 4, 20, 14)
       ellipse('#241415', 12.54, 9.95, 6.03, 6.48)
-      ellipse(gradient(6, 15.88, '#170d0b', '#301414', '#682d1b', '#ad5735'), 12.53, 9.96, 5.54, 5.96)
+      ellipse(
+        gradient(6, 15.88, '#170d0b', '#301414', '#682d1b', '#ad5735'),
+        12.53,
+        9.96,
+        5.54,
+        5.96,
+      )
       ellipse('#1c0e0b', 11.97, 9.58, 2.85, 4.17)
       ellipse('#fffdf9', 12.11 - 2.68 * side, 9.0, 1.14, 1.11)
       ellipse('#e4af95', 12.06 + 2.1 * side, 13.71, 0.49, 0.52)
@@ -410,6 +418,151 @@ function torso(p) {
   oval(p, 0xedb293, 0, 7.6, 8.65, 0.26, 0.31, 0.14)
 }
 
+const red = 0xe44124,
+  gold = 0xffb930,
+  cream = 0xffebaa,
+  navy = 0x34487c,
+  leather = 0x713521,
+  indigo = 0x202d56
+
+function tunic(p) {
+  section(
+    p,
+    (v) => (v.y < 5.5 ? 0xb42c16 : v.y < 6.35 ? gold : red),
+    [
+      [3.96, 0.1, 0.1],
+      [4.11, 9.33, 9.5],
+      [5.44, 9.38, 9.55],
+      [5.62, 9.35, 9.5],
+      [6.25, 9.28, 9.49],
+      [6.45, 9.25, 9.47],
+      [8, 9.18, 9.52, 0.42],
+      [12, 8.82, 8.4, 0.35],
+      [16.5, 9.53, 7.57],
+      [18, 9.48, 6.53],
+      [19.7, 7.87, 5.4],
+      [20.65, 4.49, 4],
+      [20.7, 0.1, 0.1],
+    ],
+    0.38,
+    0.93,
+  )
+  // Fold the gold collar into a point at the chest.
+  section(
+    p,
+    (v) => (v.y < 16 ? 0xf4901b : gold),
+    [
+      [16.7, 4.9, 4.5],
+      [17.2, 8.6, 7.6],
+      [18.5, 8.22, 7.38],
+      [19.3, 7.9, 7.1],
+      [20.37, 6.74, 5.8],
+      [21.16, 6.26, 5.46],
+      [21.35, 3.5, 3.5],
+    ],
+    0.29,
+    1,
+    ([x, y, z], a, t) => {
+      const fold = Math.max(0, cos(a)) ** 6 * (1 - t)
+      return [x, y - fold * 4.8, z + fold * 2.32]
+    },
+  )
+  for (const s of [-1, 1]) {
+    tube(
+      p,
+      cream,
+      [
+        [s * 5.9, 18.85, 4.94],
+        [s * 3.7, 17.48, 7.22],
+        [0, 14.2, 8.98],
+      ],
+      0.33,
+    )
+  }
+  const clasp = group(p, 0, 12.95, 9.16)
+  clasp.rotation.set(0.22, 0, PI / 4)
+  box(clasp, leather, 0, 0, 0, 3.76, 3.76, 0.8, 0.22)
+  box(clasp, gold, 0, 0, 0.5, 3.18, 3.18, 0.54)
+  box(clasp, 0x30afaa, 0, 0, 0.87, 1.88, 1.88, 0.4)
+}
+
+function sleeve(p) {
+  section(
+    p,
+    (v) => (v.y < -7.8 ? 0xa73018 : v.y < -6.6 ? cream : red),
+    [
+      [-8.48, 3.5, 3.55],
+      [-8.38, 4.68, 4.77],
+      [-7.92, 4.79, 4.86],
+      [-7.76, 4.79, 4.85],
+      [-6.73, 4.63, 4.78],
+      [-6.55, 4.55, 4.68],
+      [-4.1, 4.51, 4.64],
+      [-0.5, 4.88, 4.99],
+      [2.21, 4.12, 4.41],
+      [3.82, 2.63, 2.91],
+      [4.42, 0.1, 0.1],
+    ],
+    0.35,
+  )
+}
+
+function trailBelt(p) {
+  section(
+    p,
+    (v) => (v.y > 2 ? leather : navy),
+    [
+      [-5.2, 0.1, 0.1],
+      [-4.85, 5.72, 5.94],
+      [-3, 8.78, 7.58],
+      [0, 9.41, 7.89],
+      [1.94, 9.37, 7.72],
+      [2.15, 9.54, 7.89],
+      [5.42, 9.05, 7.71],
+      [5.84, 8.76, 7.52],
+      [6, 0.1, 0.1],
+    ],
+    0.34,
+    0.84,
+  )
+  for (const s of [-1, 1]) {
+    box(p, 0xa55125, s * 5.2, 3.41, 6.82, 1.38, 3.81, 1.44, 0.16).rotation.y = s * 0.42
+    oval(p, gold, s * 5.35, 3.56, 7.46, 0.39, 0.4, 0.34)
+  }
+  box(p, gold, 0, 3.28, 8.01, 5.54, 3.61, 1.04, 0.27)
+  box(p, leather, 0, 3.28, 8.61, 3.52, 1.91, 0.32)
+  box(p, gold, 1.52, 3.28, 8.89, 2.79, 0.59, 0.39)
+}
+
+function trailLeg(p, s) {
+  section(
+    p,
+    (v) => (v.y < -16 ? indigo : v.y < -15 ? gold : v.y < -13.5 ? indigo : navy),
+    [
+      [-16.74, 0.1, 0.1],
+      [-16.65, 6.32, 7.69],
+      [-16.17, 6.5, 7.82],
+      [-15.91, 6.51, 7.82],
+      [-15.19, 6.47, 7.81],
+      [-14.92, 6.47, 7.81],
+      [-13.6, 6.32, 7.78],
+      [-13.35, 6.02, 7.51],
+      [-10.21, 6.1, 7.72],
+      [-6.8, 5.71, 7.94],
+      [-3, 5.39, 8.29],
+      [0.31, 5.08, 8.43],
+      [2, 0.1, 0.1],
+    ],
+    0.39,
+    0.85,
+  )
+  const pocket = group(p, s * 5.37, -8.18, 2.68)
+  pocket.rotation.y = s * 1.24
+  box(pocket, indigo, 0, 0, 0, 6.82, 6.62, 1.68, 0.2)
+  box(pocket, 0x52669b, 0, 2, 0.68, 7.18, 2.45, 1.14, 0.2)
+  oval(pocket, gold, 0, 1.88, 1.42, 0.58, 0.58, 0.32)
+}
+
 function waistband(p) {
   section(
     p,
@@ -591,7 +744,8 @@ function fist(p, s) {
     0.44,
     0.8,
   )
-  for (let i = 0; i < 3; i++) oval(hand, skin, -0.38 * s, -3, 2.51 - i * 2.27, 3.45, 1.93, 1.75, 0.14)
+  for (let i = 0; i < 3; i++)
+    oval(hand, skin, -0.38 * s, -3, 2.51 - i * 2.27, 3.45, 1.93, 1.75, 0.14)
   oval(hand, skin, -2.73 * s, -0.7, 2.41, 2.1, 2.78, 2.68, 0.24).rotation.z = 0.72 * s
 }
 // Smooth rotation over the elbow and pin the upper fabric to the waist.
@@ -632,6 +786,8 @@ export function makeBody(root) {
   const hips = group(root)
   const belt = part(hips, 'waist', waistband)
   const chest = part(hips, 'chest', torso)
+  const shirt = part(chest, 'tunic', tunic)
+  const band = part(belt, 'belt', trailBelt)
   const { head, blink } = makeHead(chest)
   head.name = 'head'
   head.scale.set(0.777, 0.777, 0.779)
@@ -641,6 +797,8 @@ export function makeBody(root) {
     shoulder.position.z = -0.42
     const elbow = part(shoulder, 'elbow', (p) => fist(p, s), 0, -10.43)
     const hip = part(hips, 'hip', thigh, s * 4.57)
+    const cuff = part(shoulder, 'sleeve', sleeve)
+    const shorts = part(hip, 'shorts', (p) => trailLeg(p, s))
     const knee = part(hip, 'knee', calf, 0, -legSegment)
     const ankle = part(knee, 'ankle', (p) => foot(p, s), 0, -legSegment)
     shoulder.scale.set(0.89, 0.98, 0.89)
@@ -648,9 +806,18 @@ export function makeBody(root) {
     knee.scale.set(1.1, 1, 0.99)
     ankle.scale.set(1.08, 1, 0.735)
     const arm = bendSection(shoulder, elbow.position.y, (y) => smooth((-y - 6.74) / 7.38))
-    const cloth = bendSection(hip, 0, (y) => smooth((y + 8) / 8))
-    const hem = bendSection(hip, -legSegment, (y) => 0.32 * smooth((-y - 8) / 4.8))
+    const bendSleeve = bendSection(cuff, elbow.position.y, (y) => smooth((-y - 6.74) / 7.38))
     const counter = new T.Quaternion()
+    function legCloth(mesh) {
+      const cloth = bendSection(mesh, 0, (y) => smooth((y + 8) / 8))
+      const hem = bendSection(mesh, -legSegment, (y) => 0.32 * smooth((-y - 8) / 4.8))
+      return () => {
+        cloth(counter.copy(hip.quaternion).invert())
+        hem(knee.quaternion)
+      }
+    }
+    const baseLeg = legCloth(hip),
+      dressedLeg = legCloth(shorts)
     return {
       s,
       shoulder,
@@ -658,12 +825,29 @@ export function makeBody(root) {
       hip,
       knee,
       ankle,
+      dress(top, bottom) {
+        cuff.visible = top
+        shorts.visible = bottom
+        showBase(hip, !bottom)
+      },
       deform() {
         arm(elbow.quaternion)
-        cloth(counter.copy(hip.quaternion).invert())
-        hem(knee.quaternion)
+        if (cuff.visible) bendSleeve(elbow.quaternion)
+        if (shorts.visible) dressedLeg()
+        else baseLeg()
       },
     }
   })
-  return { hips, belt, chest, head, blink, limbs }
+  // Hide the original fabric and its outline without hiding the leg joints.
+  function showBase(part, visible) {
+    for (const child of part.children) if (child.isMesh) child.visible = visible
+  }
+  function dress(top, bottom) {
+    shirt.visible = top
+    band.visible = bottom
+    showBase(belt, !bottom)
+    for (const limb of limbs) limb.dress(top, bottom)
+  }
+  dress(false, false)
+  return { hips, belt, chest, head, blink, limbs, dress }
 }

@@ -4,8 +4,8 @@ export function showArea({ name, subtitle, ground }) {
   document.title = name + ' · ' + subtitle
   document.querySelector('header h1').textContent = name
   document.querySelector('header small').textContent = subtitle
-  document.querySelector('dialog h2').textContent = name + '地图'
-  document.querySelector('dialog p').textContent = ground
+  document.querySelector('#mapDialog h2').textContent = name + '地图'
+  document.querySelector('#mapDialog p').textContent = ground
     ? '点击地图自动寻路 · 光圈可返回射手村'
     : '点击地图自动寻路 · 点房屋前往门口'
   const atlas = document.getElementById('atlas')
@@ -15,7 +15,7 @@ export function showArea({ name, subtitle, ground }) {
 export function controls(current, player, go) {
   const $ = (id) => document.getElementById(id),
     map = $('map'),
-    dialog = document.querySelector('dialog'),
+    dialog = $('mapDialog'),
     ctx = map.getContext('2d')
   let unit, ox, oz, lots, gateLabelWidth
   function drawMap() {

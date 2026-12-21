@@ -63,7 +63,7 @@ function step(u, run) {
 
 export function hero(scene) {
   const root = group(scene)
-  const { hips, belt, chest, head, blink, limbs } = makeBody(root)
+  const { hips, belt, chest, head, blink, limbs, dress } = makeBody(root)
   const knife = shortKnife(limbs.find((l) => l.s === -1).elbow)
   const trace = bladeTrail(root, knife)
   let weapon = 'fist'
@@ -179,8 +179,10 @@ export function hero(scene) {
     get weapon() {
       return weapon
     },
-    equip(key) {
-      weapon = key
+    equip({ top, bottom, weapon: equipped }) {
+      dress(!!top, !!bottom)
+      weapon = equipped || 'fist'
+      knife.visible = weapon === 'knife'
     },
     pose,
     animate(t, moving, distance, run = 0, fight) {
