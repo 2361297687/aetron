@@ -1,3 +1,4 @@
+import { landscape } from './surface.js'
 import * as T from 'three'
 import {
   PI,
@@ -47,6 +48,28 @@ function pine(p) {
     const layer = group(p, 0, 1.69 + j * 0.81, 0)
     layer.rotation.y = j * 0.77
     const w = 1.86 - j * 0.24
+    // Irregular sprays and bright new growth around the edge of each bough.
+    for (let f = 0; f < 29; f++) {
+      const a = (f * TAU) / 29
+      const bough = group(layer)
+      bough.rotation.y = a
+      const len = w * (0.97 + 0.065 * cos(7 * a))
+      const y = 0.11 + 0.127 * sin(8 * a) + 0.11 * cos(3 * a)
+      for (const s of [-1, 1]) {
+        const needle = shape(
+          bough,
+          blade,
+          colors[Math.min(4, j + (f % 4 === 0 ? 1 : 0))],
+          s * 0.086,
+          y,
+          len,
+          0.28,
+          0.35,
+          0.16,
+        )
+        needle.rotation.set(-1.06, 0.39 * s, 0.22 * s)
+      }
+    }
     lathe(
       layer,
       (v, i) => (i % 6 === 0 ? 0x18451d : colors[j]),
@@ -67,7 +90,7 @@ function pine(p) {
         v.x = v.x * swell + 0.11 * v.y
         v.z *= swell
       },
-      54,
+      90,
     )
   }
 }
@@ -128,7 +151,7 @@ function waypost(p) {
 async function meadow(parent, progress) {
   const size = 100
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 3072
+  canvas.width = canvas.height = 4096
   const c = canvas.getContext('2d', { willReadFrequently: true })
   c.scale(canvas.width / size, canvas.height / size)
   c.translate(size / 2, size / 2)
@@ -201,11 +224,7 @@ async function meadow(parent, progress) {
   geometry.computeVertexNormals()
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
-  texture.anisotropy = 4
-  const ground = new T.Mesh(
-    geometry,
-    new T.MeshLambertMaterial({ map: texture, vertexColors: true }),
-  )
+  const ground = new T.Mesh(geometry, landscape(texture, true))
   ground.receiveShadow = true
   parent.add(ground)
   function shadow(u, v, w) {
@@ -276,8 +295,12 @@ export async function hills(root, progress) {
       const dx = x - hillGate.x,
         dz = z - hillGate.z
       const depth = (dx + dz) * Math.SQRT1_2
-      if (depth > 0 && Math.abs(dx - dz) * Math.SQRT1_2 < 3.5)
-        scale = Math.min(scale, Math.max(0.3, ((depth - 1.6) * Math.tan(PI / 6)) / height))
+      if (Math.hypot(dx, dz) < 2.65) return
+      if (depth > 0 && Math.abs(dx - dz) * Math.SQRT1_2 < 3.5) {
+        const limit = ((depth - 1.6) * Math.tan(PI / 6)) / height
+        if (limit < 0.42) return
+        scale = Math.min(scale, limit)
+      }
     }
     const obj = models.get(make).clone()
     const y = elevation(u, v)

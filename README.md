@@ -23,7 +23,9 @@ HTML + Three.js 单人漫游 Demo。主角模型随游戏分发，地图、地�
 
 射手村的边界内面积为 7,488 平方场景单位，是上一版的两倍。角色可以沿三座木桥跨过村内的河流。道路和草地延伸到可行走范围之外，点击界外时角色会停在边界内最近的可达位置。
 
-出生点附近有带草檐和藤花的绿顶小屋、屋顶装着双喇叭的广播站。西侧是橙顶花塔，过桥往东可以找到带交叉木梁的花舍。
+村庄里的 29 栋建筑采用瓦片坡顶、木梁和石砌墙脚。出生点附近有绿瓦藤花小屋和带时钟、双喇叭的广播站。西侧是橙顶花塔，过桥往东可以找到带交叉木梁的花舍。
+
+主角和地图共用深度及日照，经过草丛、桥栏和树荫时有遮挡和明暗变化。双脚根据脚跟、脚尖和脚掌两侧的地面高度调整踝关节，膝盖与骨盆配合坡度和步幅屈伸。脚底接触阴影与身体投影跟随动作变化。
 
 ## 射手村北部小山
 
@@ -59,6 +61,8 @@ Node.js 22.12+，运行 `npm ci` 和 `npm run dev`。运行 `npm run build` 可�
 | [character/ink-full.glb](character/ink-full.glb) | 主角「版本二 · 饱满加强版」，含黑发、面部表情图集、白色基础短裤和蒙皮骨架 |
 | [character/player-model.js](character/player-model.js) | 主角加载、场景和装备界面的独立骨架、描边与换装 |
 | [character/player.js](character/player.js) | 待机呼吸、眨眼和按移动距离驱动的行走、奔跑、出拳与受击动作 |
+| [character/footing.js](character/footing.js) | 步态、地面采样、骨盆高度与腿部逆向运动学 |
+| [character/shadow.js](character/shadow.js) | 关节投影和脚底接触阴影 |
 | [character/inventory.js](character/inventory.js) | 初始物品、背包格子与穿脱状态 |
 | [character/wardrobe.js](character/wardrobe.js) | 装备界面、可旋转的角色模型、穿搭保存 |
 | [character/punch.js](character/punch.js) | 出拳计时、蓄力、命中停顿和收拳 |
@@ -73,7 +77,8 @@ Node.js 22.12+，运行 `npm ci` 和 `npm run dev`。运行 `npm run build` 可�
 | [map/layout.js](map/layout.js) | 移动边界、道路、河岸和桥位 |
 | [map/village.js](map/village.js) | 建筑布局、牧场、农田、树木与碰撞范围 |
 | [map/buildings.js](map/buildings.js) | 四座地标建筑、普通民居和风车房的建模 |
-| [map/garden.js](map/garden.js) | 花草、蘑菇与屋顶配色 |
+| [map/garden.js](map/garden.js) | 树木、花草与野生蘑菇 |
+| [map/surface.js](map/surface.js) | 村庄与山坡共用的草叶、砂砾细节及阴影接收 |
 | [map/terrain.js](map/terrain.js) | 地表、水面和桥梁 |
 | [map/hill-layout.js](map/hill-layout.js) | 小山边界、地形高度、坡道与山路 |
 | [map/hills.js](map/hills.js) | 草坡、岩壁、林木、野花和路牌 |

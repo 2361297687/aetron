@@ -101,7 +101,34 @@ for (let i = 0; i < 16000; i++) {
   ctx.fillStyle = r() < 0.5 ? '#ffffff47' : '#00000047'
   ctx.fillRect(r() * 256, r() * 256, r() * 4 + 1, r() * 2 + 1)
 }
+// The red channel retains the paper grain. Green records small, tapered
+// foliage strokes for the sunlit canopy and grass clumps.
+const marks = document.createElement('canvas')
+marks.width = marks.height = 256
+const pen = marks.getContext('2d')
+pen.fillStyle = '#808080'
+pen.fillRect(0, 0, 256, 256)
+for (let i = 0; i < 1150; i++) {
+  const x = (i * 431.801) % 256,
+    y = 128 + 128 * sin(i * 93.51)
+  pen.save()
+  pen.translate(x, y)
+  pen.rotate(2.4 * i)
+  pen.fillStyle = i % 3 === 0 ? '#ffffffaa' : '#00000059'
+  const size = 5 + 4 * cos(i * 1.09)
+  pen.beginPath()
+  pen.moveTo(-size, 0)
+  pen.quadraticCurveTo(0.3 * size, -size, size, 0)
+  pen.quadraticCurveTo(0.5 * size, 0.73 * size, -size, 0)
+  pen.fill()
+  pen.restore()
+}
+const field = ctx.getImageData(0, 0, 256, 256),
+  leaves = pen.getImageData(0, 0, 256, 256)
+for (let i = 1; i < field.data.length; i += 4) field.data[i] = leaves.data[i]
+ctx.putImageData(field, 0, 0)
 const grain = new T.CanvasTexture(canvas)
+grain.anisotropy = 4
 grain.wrapS = grain.wrapT = T.RepeatWrapping
 export const paint = new T.MeshLambertMaterial({ vertexColors: true })
 paint.onBeforeCompile = (s) => {
@@ -116,8 +143,13 @@ paint.onBeforeCompile = (s) => {
         '#include <color_fragment>',
         `#include <color_fragment>
  vec2 paper=artPos.xz+artPos.y*vec2(.389,.812);
- float flecks=texture2D(grain,paper*.41).r-.5;
- diffuseColor.rgb*=1.+.22*flecks+.09*(texture2D(grain,paper*.095).r-.5);
+ vec2 brush=texture2D(grain,paper*.41).rg-.5;
+ vec2 glaze=texture2D(grain,paper*.11).rg-.5;
+ float canopy=smoothstep(.06,.16,diffuseColor.g-diffuseColor.r);
+ float timber=smoothstep(.06,.28,diffuseColor.r-diffuseColor.g);
+ float rings=texture2D(grain,vec2(paper.x*.16,paper.y*.87+.052*sin(artPos.x*6.))).r-.5;
+ diffuseColor.rgb*=1.+.26*brush.r+.16*glaze.r+timber*.21*rings+canopy*(.46*brush.g+.20*glaze.g);
+ diffuseColor.rgb+=vec3(.048,.034,.002)*canopy*smoothstep(.19,.48,brush.g);
  `,
       )
       .replace(

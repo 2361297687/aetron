@@ -24,21 +24,38 @@ export const caps = [
 ]
 export const greens = [0x489429, 0x71ae1b, 0x97cb21, 0x39842a, 0x5ca023]
 export const petals = [0xff64a2, 0xfffbe7, 0xffbb11, 0xb477ff, 0xff747e]
+// A cupped petal with a narrow base and a round, lifted lip.
+const petal = new T.BufferGeometry()
+petal.setAttribute(
+  'position',
+  new T.Float32BufferAttribute(
+    [
+      0, 0, 0.32, -0.62, 0, 0, -0.18, -0.46, 0, 0.31, -0.44, 0.06, 0.53, -0.23, 0.16, 0.58, 0.13,
+      0.17, 0.36, 0.4, 0.09, -0.08, 0.49, 0.04, -0.36, 0.33, 0,
+    ],
+    3,
+  ),
+)
+const petalsIndex = []
+for (let k = 1; k <= 8; k++) petalsIndex.push(0, k, (k % 8) + 1)
+petal.setIndex(petalsIndex)
+petal.computeVertexNormals()
 export function bloom(p, x, y, z, size, color) {
   const o = group(p, x, y, z)
-  o.rotation.set(-rand(0.4, 1.4), rand(-0.6, 0.6), r() * PI)
+  o.rotation.set(-rand(0.41, 1.16), rand(-0.1, 0.85), r() * TAU, 'YXZ')
   for (let j = 0; j < 5; j++) {
     const a = (j * TAU) / 5
-    ball(
+    shape(
       o,
+      petal,
       color,
-      cos(a) * size * 0.57,
-      sin(a) * size * 0.57,
+      cos(a) * size * 0.55,
+      sin(a) * size * 0.55,
       0,
-      size * 0.52,
-      size * 0.47,
-      size * 0.3,
-    )
+      size,
+      size,
+      size,
+    ).rotation.z = a
   }
   ball(o, 0xffbc16, 0, 0, size * 0.24, size * 0.42, size * 0.42, size * 0.34)
 }
@@ -49,7 +66,10 @@ export function leaf(p, x, y, z, a, h, color) {
 }
 export function tuft(p, x, y, z, h, flowers = false) {
   for (let n = 0; n < 5; n++) leaf(p, x, y, z, n * 1.05, h * rand(0.56, 1.1), pick(greens))
-  if (flowers) bloom(p, x, y + h * 0.82, z, h * 0.36, pick(petals))
+  if (flowers) {
+    cyl(p, 0x5a8b25, x, y + h * 0.37, z, 0.014, 0.019, h * 0.81, 4)
+    bloom(p, x, y + h * 0.82, z, h * 0.36, pick(petals))
+  }
 }
 export function shroom(p, x, z, h, type = 0) {
   const colors = caps[type],
@@ -76,9 +96,22 @@ blade.setIndex([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4])
 blade.computeVertexNormals()
 
 export function tree(p) {
-  cyl(p, 0xffffdb, 0, 1.63, 0, 0.147, 0.35, 3.27, 11, 0.021)
-  for (let j = 0; j < 8; j++)
-    box(p, 0x86673f, 0, rand(0.2, 2.6), 0.253, rand(0.16, 0.32), 0.035, 0.056)
+  cyl(p, (v) => (v.y < 0 ? 0xc3af82 : 0xfffce4), 0, 1.63, 0, 0.147, 0.35, 3.27, 16, 0.016)
+  for (let i = 0; i < 6; i++) {
+    const a = (i * TAU) / 6
+    rod(p, 0xd4c298, [0, 0.6, 0], [0.62 * sin(a), -0.034, 0.62 * cos(a)], 0.218, 0.064, 8, 0.008)
+    leaf(p, 0.31 * sin(a), 0.035, 0.31 * cos(a), a, 0.33, greens[i % 5])
+  }
+  for (let j = 0; j < 17; j++) {
+    const a = 2.4 * j,
+      h = 0.34 + 0.143 * j + 0.055 * cos(a)
+    const node = group(p, 0, h, 0)
+    node.rotation.y = a
+    const d = 0.341 - 0.0618 * h
+    const w = rand(0.078, 0.154)
+    ball(node, j % 2 ? 0x866244 : 0xa98258, 0, 0, d, w, 0.031, 0.036).rotation.z = 0.16 * sin(j)
+    box(node, 0xfff2ce, 0, -0.036, d + 0.009, w * 1.23, 0.022, 0.025)
+  }
   for (let i = 0; i < 3; i++) {
     const a = i * 2.1
     rod(
@@ -93,58 +126,97 @@ export function tree(p) {
     )
   }
   crown(p, 0, 3.73, 0, 1.94)
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.1 + 0.2,
+      side = group(p, 0, 0, 0)
+    side.rotation.y = a
+    rod(side, 0xffeed0, [0, 1.63, 0], [0.18, 2.74, 1.42], 0.139, 0.058, 9, 0.016)
+    crown(p, 1.47 * sin(a), 2.88 + 0.24 * i, 1.47 * cos(a), 0.77)
+  }
 }
-const puff = new T.DodecahedronGeometry(1, 0)
-puff.setIndex(Array.from({ length: puff.attributes.position.count }, (_, i) => i))
-export function crown(p, x, y, z, h) {
-  const levels = [0x165927, 0x287c22, 0x4da322, 0x7cbd20, 0x9dd22e]
-  const count = h > 1 ? 16 : 7
-  for (let i = 0; i < count; i++) {
-    const a = i * 2.41,
-      k = i / count,
-      R = sqrt(1 - k * k) * 0.648,
-      t = h * rand(0.38, 0.59)
-    const o = shape(
+// The small, offset masses read as bunches of leaves, not a single sphere.
+// Slightly noisy positions and smooth normals preserve the painted bands.
+function foliage(detail) {
+  const g = new T.IcosahedronGeometry(1, detail)
+  const { position, normal } = g.attributes
+  const v = new T.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    v.fromBufferAttribute(position, i)
+    const b = 0.057 * sin(7 * v.x - 3 * v.z) * cos(6 * v.y + v.x)
+    position.setXYZ(i, v.x * (1 + b), v.y * (1 - b), v.z * (1 + b))
+    normal.setXYZ(i, v.x, v.y, v.z)
+  }
+  g.setIndex(Array.from({ length: position.count }, (_, i) => i))
+  return g
+}
+const cloud = foliage(1),
+  cluster = foliage(0)
+const greensDeep = [0x11572d, 0x20712a, 0x348729, 0x4b9e21, 0x74b922, 0x94cb25, 0xb5db39, 0xd3e94c]
+const tone = (t) => greensDeep[Math.max(0, Math.min(7, Math.floor(t * 6.3 + 1.4)))]
+function spray(p, x, y, z, h, a, k) {
+  for (let j = -1; j <= 1; j++) {
+    const turn = a + j * 0.98
+    const l = shape(
       p,
-      puff,
-      (v) => levels[Math.max(0, Math.min(4, Math.floor((v.y * 0.52 + k) * 3.5 + 0.58)))],
-      x + h * R * cos(a),
-      y + h * (k - 0.4),
-      z + h * R * sin(a),
-      t,
-      t,
+      blade,
+      tone(k + 0.08 * j + 0.12),
+      x + h * 0.091 * sin(turn),
+      y + 0.025 * h,
+      z + h * 0.091 * cos(turn),
+      0.156 * h,
+      h * (j ? 0.121 : 0.166),
+      0.12 * h,
+    )
+    l.rotation.set(-0.8, turn, 0.25 * j, 'YXZ')
+  }
+}
+export function crown(p, x, y, z, h) {
+  const big = h > 1
+  const count = big ? 18 : 9
+  for (let i = 0; i < count; i++) {
+    const k = i / (count - 1),
+      a = i * 2.4,
+      radius = h * sqrt(1 - k * k) * 0.645,
+      t = h * rand(0.41, 0.575)
+    const lobe = shape(
+      p,
+      big ? cloud : cluster,
+      (v) => tone(k * 0.9 - 0.2 + v.y * 0.36 + 0.1 * cos(a + v.x * 5)),
+      x + radius * cos(a),
+      y + h * (k - 0.41),
+      z + radius * sin(a),
+      t * 1.11,
+      t * 0.93,
       t,
       0.009,
     )
-    o.rotation.y = a
+    lobe.rotation.y = a
   }
-  for (let j = 0; j < (h > 1 ? 94 : 0); j++) {
-    const a = r() * TAU,
-      k = r(),
-      R = sqrt(1 - k * k) * (0.865 + 0.25 * r())
-    const xx = x + h * R * cos(a),
-      zz = z + h * R * sin(a),
-      yy = y + h * (k - 0.34)
-    if (h > 1) {
-      const tone = levels[Math.floor(k * 3.94) + 1]
-      const cl = shape(p, puff, tone, xx, yy, zz, 0.166 * h, 0.147 * h, 0.194 * h)
-      cl.rotation.y = a
-      for (let f = 0; f < 3; f++) {
-        const x1 = xx + rand(-0.26, 0.26),
-          z1 = zz + rand(-0.19, 0.19)
-        const l = shape(
-          p,
-          blade,
-          levels[Math.min(4, Math.floor(k * 4) + pick([1, 2]))],
-          x1,
-          yy + 0.18,
-          z1,
-          0.17,
-          0.14,
-          0.15,
-        )
-        l.rotation.set(-0.78, rand(-1.3, 1.3), rand(-3, 3))
-      }
-    }
+  if (!big) return
+  for (let j = 0; j < 144; j++) {
+    const a = j * 2.39996,
+      k = j / 144,
+      t = k * 1.38 - 0.39
+    const radius = h * sqrt(1 - (k * 0.97) ** 2) * rand(0.94, 1.13)
+    const u = x + radius * sin(a),
+      v = y + h * t,
+      w = z + radius * cos(a)
+    const size = h * rand(0.09, 0.19)
+    const shade = k * 0.89 - 0.116 + 0.09 * cos(5 * a)
+    const o = shape(
+      p,
+      cluster,
+      (v) => tone(shade + v.y * 0.174),
+      u,
+      v,
+      w,
+      size * 1.23,
+      size * 0.91,
+      size,
+      0,
+    )
+    o.rotation.y = a
+    spray(p, u + 0.65 * size * sin(a), v + size * 0.72, w + 0.65 * size * cos(a), h, a, shade)
+    if (j % 2 === 0) spray(p, u, v + size, w, h * 0.86, a + 2, shade)
   }
 }

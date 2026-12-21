@@ -5,7 +5,8 @@ import { contact } from './monster/contact.js'
 import { minimap } from './map/minimap.js'
 import { portal } from './map/portal.js'
 import { villageGate, gateRadius, touchesGate } from './map/gates.js'
-import { bounds, bridgeAt } from './map/layout.js'
+import { trackShadow } from './character/shadow.js'
+import { bounds, villageHeight } from './map/layout.js'
 import { wardrobe } from './character/wardrobe.js'
 import { loadHero, moveSpeed } from './character/player.js'
 import { navigation } from './map/navigation.js'
@@ -21,7 +22,7 @@ renderer.shadowMap.needsUpdate = true
 scene.background = new T.Color(0x86d9ff)
 scene.add(new T.HemisphereLight(0xfff6ed, 0xffdbc4, 1.85))
 const sun = new T.DirectionalLight(0xfff5e3, 2.21)
-sun.position.set(-11, 34, 17)
+sun.position.set(-22, 68, 34)
 scene.add(sun)
 Object.assign(sun.shadow.camera, {
   left: -70,
@@ -29,9 +30,9 @@ Object.assign(sun.shadow.camera, {
   top: 70,
   bottom: -70,
   near: 0.5,
-  far: 108,
+  far: 156,
 })
-const shadowSize = innerWidth < 760 ? 2048 : 4096
+const shadowSize = Math.min(renderer.capabilities.maxTextureSize, innerWidth < 560 ? 2048 : 4096)
 sun.shadow.mapSize.set(shadowSize, shadowSize)
 sun.shadow.normalBias = 0.029
 sun.shadow.bias = -0.00021
@@ -45,16 +46,13 @@ function prepare(data) {
 const maps = new Map()
 let area, enterMap
 
-// Keep the player legible even behind a fence, an eave, or a canopy.
-const actors = new T.Scene()
-actors.add(scene.children[0].clone())
-const key = sun.clone()
-key.castShadow = false
-actors.add(key)
+// The player shares depth, lighting and occluders with the village.
+let updateShadow
 let player, pos, equipment, isRunning
 async function initPlayer() {
   const hero = await loadHero()
-  player = hero(actors)
+  player = hero(scene)
+  updateShadow = trackShadow(player.root, sun)
   pos = player.root.position
   equipment = wardrobe(hero, (gear) => {
     player.equip(gear)
@@ -66,7 +64,13 @@ const dir = new V(1, Math.sqrt(2 / 3), 1).normalize()
 function resize() {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.max(1, 1900 / width)))
+  renderer.setPixelRatio(
+    Math.min(
+      Math.max(devicePixelRatio, 1.4),
+      2.5,
+      Math.max(1, Math.sqrt(3200000 / (width * height))),
+    ),
+  )
   renderer.setSize(width, height, false)
   const top = Math.min(8.5, ((area?.bounds.right ?? bounds.right) * height) / width),
     right = (width / height) * top
@@ -84,17 +88,7 @@ function disc(parent, inner, outer, color, opacity = 1) {
   mesh.rotation.x = -PI / 2
   return mesh
 }
-const feet = group(scene),
-  goal = group(scene)
-for (let i = 0; i < 7; i++) disc(feet, 0, 0.19 + i * 0.051, 0x401908, 0.124).scale.y = 0.79
-disc(feet, 0.536, 0.57, 0xfff8ab, 0.97)
-disc(feet, 0.57, 0.598, 0xffbc25, 0.86)
-for (let j = 0; j < 4; j++) {
-  const a = PI * 0.25 + (j * PI) / 2,
-    m = new T.Mesh(new T.OctahedronGeometry(0.08), new T.MeshBasicMaterial({ color: 0xfff8a7 }))
-  m.position.set(0.59 * sin(a), 0, 0.59 * cos(a))
-  feet.add(m)
-}
+const goal = group(scene)
 disc(goal, 0.32, 0.405, 0xffffff)
 disc(goal, 0.411, 0.47, 0xffbc23)
 const pointer = new T.Mesh(
@@ -130,7 +124,7 @@ async function buildMap(name, progress) {
     ...data,
     root,
     bounds,
-    height: (x, z) => (bridgeAt(x, z) ? 0.079 : 0),
+    height: villageHeight,
     gate: villageGate,
     spawn: [villageGate.x, villageGate.z + 4.5],
     name: '射手村',
@@ -144,7 +138,10 @@ async function buildMap(name, progress) {
 export async function prepareMap(name, progress, enter) {
   enterMap = enter
   const first = !area
-  if (first) await initPlayer()
+  if (first) {
+    await initPlayer()
+    await progress(9)
+  }
   if (area) {
     area.hunt?.active(false)
     scene.remove(area.root)
@@ -160,12 +157,14 @@ export async function prepareMap(name, progress, enter) {
   renderer.shadowMap.needsUpdate = true
   const [x, z] = first ? [0, 0] : area.spawn
   pos.set(x, area.height(x, z), z)
-  if (!first) player.root.rotation.y = area.gate === villageGate ? 0 : Math.PI
+  if (!first) {
+    player.root.rotation.y = area.gate === villageGate ? 0 : Math.PI
+    player.stop()
+  }
   area.hunt?.active(true)
   area.hunt?.battle.equip(player.weapon)
   showArea(area)
   resize()
-  align(feet, x, z, 0.034)
   await progress(92)
   // Draw the map, equipped character, labels and minimap under the cover.
   render(0)
@@ -210,9 +209,9 @@ document.getElementById('confirmReset').onclick = () => {
   if (safe) {
     battle?.cancel()
     fighter.stop()
+    player.stop()
     pos.set(safe.x, area.height(safe.x, safe.z), safe.z)
     goal.visible = false
-    align(feet, pos.x, pos.z, 0.034)
     follow()
   }
   resetDialog.close()
@@ -274,12 +273,13 @@ function travel(distance) {
     }
   }
   pos.y = area.height(pos.x, pos.z)
-  align(feet, pos.x, pos.z, 0.034)
   return distance - step
 }
 const ghost = paint.clone()
 ghost.transparent = true
 ghost.opacity = 0.105
+ghost.depthWrite = false
+ghost.forceSinglePass = true
 function follow() {
   const view = framing(area, pos, camera.right, camera.top)
   const [x, z] = toWorld(view.x, 2 * view.y)
@@ -295,7 +295,7 @@ function follow() {
         w = Math.abs(dx - dz) * 0.707
       return (
         b > 0.04 &&
-        w < (height > 4 ? Math.max(rad * 1.4, 2.6) : rad + 0.39) &&
+        w < (height > 4 ? Math.max(rad * 1.25, 2.6) : rad + 0.39) &&
         0.577 * b < height + base - y - 0.1
       )
     }
@@ -354,15 +354,12 @@ function render(travelled) {
   area.animate?.(t)
   area.hunt?.animate(t)
   area.portal.update(t)
-  player.animate(t, path.length > 0, travelled, run, area.hunt?.battle)
+  player.animate(t, path.length > 0, travelled, run, area.hunt?.battle, area.height)
+  updateShadow()
   goal.visible = path.length > 0 && !area.hunt?.battle.target
   pointer.position.y = 0.48 + 0.12 * sin(t * 6)
   follow()
-  renderer.autoClear = true
   renderer.render(scene, camera)
-  renderer.autoClear = false
-  renderer.clearDepth()
-  renderer.render(actors, camera)
   updateHud()
 }
 if (import.meta.env.DEV)

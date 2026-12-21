@@ -17,10 +17,10 @@ import {
   shape,
 } from '../art.js'
 import { villageGate } from './gates.js'
-import { ao, bridge, ground, paintGround } from './terrain.js'
+import { ao, bridge, ground, paintGround, doorstep } from './terrain.js'
 import { bounds, leftBank, rightBank, road } from './layout.js'
 import { tuft, shroom, blade, tree, crown } from './garden.js'
-import { house, cottage, tower, lodge } from './buildings.js'
+import { house, plan } from './buildings.js'
 const oak = 0x9b5227,
   dark = 0x592c20,
   gold = 0xffc335,
@@ -168,11 +168,10 @@ export async function village(scene, progress) {
   function home(x, z, angle, type, size = 1, kind = 'house', label = '') {
     const key = kind + type
     const mill = kind === 'mill'
-    const custom = { cottage, tower, lodge }[kind]
+    const { width, depth, height, rise, entry, across } = plan(kind, type)
     if (!models.has(key)) {
       const p = group()
-      if (custom) custom(p)
-      else house(p, type, mill, kind === 'broadcast')
+      house(p, kind, type)
       models.set(key, bake(p, null))
     }
     const o = models.get(key).clone()
@@ -184,40 +183,37 @@ export async function village(scene, progress) {
       x + (a * cos(angle) + b * sin(angle)) * size,
       z + (-a * sin(angle) + b * cos(angle)) * size,
     ]
-    const width = kind === 'cottage' ? 3.15 : kind === 'lodge' ? 2.9 : 2.24
     props.push({
       obj: o,
       x,
       z,
-      rad: width * size,
-      height: (kind === 'tower' ? 8 : kind === 'house' ? 5.7 : 7.4) * size,
+      rad: (Math.hypot(width, depth) + 0.2) * size,
+      height: (height + rise + 0.35) * size,
     })
-    ao(x, z, width * 1.61 * size, 3.52 * size)
-    const footprint = {
-      cottage: [
-        [0, 0, 2.1],
-        [-1.55, 0, 1.59],
-        [1.55, 0, 1.59],
-      ],
-      tower: [
-        [0, 0, 1.9],
-        [1.54, -0.78, 1.35],
-      ],
-      lodge: [
-        [0, 0, 2.15],
-        [2.12, 0.28, 1.4],
-        [-1.54, 1.47, 0.6],
-        [-1.54, -1.47, 0.6],
-        [2.62, 1.47, 0.6],
-      ],
-    }
-    for (const [a, b, radius] of footprint[kind] || [[0, 0, 2.24]])
-      obstacle(...local(a, b), radius * size)
-    houses.push({ x, z, type, size, label, door: local(kind === 'cottage' ? -1.22 : 0, 3.55) })
-    if (mill) motors.push(blades(o, 0, 3.23, 3.45, 0))
-    if (kind === 'house') smoke.push(o.localToWorld(new V(type ? -1.94 : 1.8, 6.21, -0.62)))
+    ao(x, z, width * 1.79 * size, depth * 1.93 * size)
+    doorstep(...local(entry, depth), angle, size)
+    // A grid of overlapping circles follows the rectangular walls, including
+    // the corners. Keep the path target just beyond the doorstep.
+    const nx = Math.ceil(2 * width),
+      nz = Math.ceil(2 * depth)
+    for (let i = 0; i < nx; i++)
+      for (let j = 0; j < nz; j++) {
+        obstacle(
+          ...local(((2 * i + 1 - nx) * width) / nx, ((2 * j + 1 - nz) * depth) / nz),
+          0.69 * size,
+        )
+      }
+    obstacle(...local(entry, depth - 0.11), 0.79 * size)
+    houses.push({ x, z, type, size, label, door: local(entry, depth + 1.43) })
+    if (mill) motors.push(blades(o, 0, 4.23, depth + 1.36, 0))
+    if (kind === 'house' || kind === 'cottage' || kind === 'lodge')
+      smoke.push(
+        o.localToWorld(
+          new V(across ? width - 0.73 : -1.01, height + rise + 0.62, across ? -0.69 : -0.79),
+        ),
+      )
     for (let j of [-1, 1]) {
-      const [u, v] = kind === 'cottage' && j === -1 ? local(-2.87, 1.54) : local(1.85 * j, 1.9)
+      const [u, v] = local((width + 0.03) * j, depth + 0.11)
       const g = group()
       for (let k = 0; k < 11; k++)
         tuft(g, rand(-0.82, 0.82), 0, rand(-0.26, 0.26), rand(0.38, 0.77), true)
@@ -358,6 +354,7 @@ export async function village(scene, progress) {
   for (let j = 0; j < 4; j++) {
     const birch = group()
     tree(birch)
+    birch.scale.set(1 + 0.104 * sin(j * 2), 1 + 0.086 * cos(j * 2), 1 - 0.076 * sin(j * 2))
     trees.push(bake(birch, null))
   }
   function birch(x, z, k) {

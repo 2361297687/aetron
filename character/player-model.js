@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { legSegment } from './footing.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import inkFull from './ink-full.glb?url'
@@ -231,8 +232,6 @@ function bendSection(part, pivotY, weight) {
   }
 }
 
-export const legSegment = 13.55
-
 // Expand the back faces in bind space so the outline follows every joint.
 const ink = new T.MeshBasicMaterial({ color: 0x38242d, side: T.BackSide })
 ink.onBeforeCompile = (shader) => {
@@ -263,6 +262,7 @@ export function makeBody(root, template) {
   for (const mesh of rig.children) {
     if (!mesh.isSkinnedMesh) continue
     mesh.frustumCulled = false
+    mesh.receiveShadow = true
     if (mesh.name === 'drawstring') continue
     const edge = new T.SkinnedMesh(mesh.geometry, ink)
     edge.bind(mesh.skeleton, mesh.bindMatrix)

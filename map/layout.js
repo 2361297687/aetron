@@ -6,6 +6,14 @@ export const crossings = [-16, 0, 16]
 export const lanes = [-17, 0, 18, 31]
 export const bridgeAt = (x, z) =>
   x > leftBank - 0.47 && x < rightBank + 0.46 && crossings.some((v) => Math.abs(z - v) < 1.3)
+// The planks rise from the bank to a gently cambered deck.
+export function deckHeight(x) {
+  const t = Math.max(0, Math.min(1, (x - 8.55) / 5.24))
+  return 0.014 + 0.175 * Math.sin(Math.PI * t)
+}
+export function villageHeight(x, z) {
+  return bridgeAt(x, z) ? deckHeight(x) : 0
+}
 export function clearOfRiver(x, z) {
   if (x <= leftBank - 0.72 || x >= rightBank + 0.66) return true
   const gap = Math.min(...crossings.map((v) => Math.abs(z - v)))

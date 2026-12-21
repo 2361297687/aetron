@@ -80,10 +80,28 @@ function terrain(area) {
   }
   for (const { x, z, type, label } of houses) {
     const radius = label ? 2.29 : 1.61
-    circle(c, x, z + 0.22, radius + 0.12, '#78391b')
-    circle(c, x, z, radius, ['#ff7815', '#ffca21', '#e84024', '#c2be0f'][type])
-    circle(c, x - 0.29 * radius, z - 0.36 * radius, 0.29 * radius, '#fff0a0')
-    circle(c, x + 0.45 * radius, z - 0.2 * radius, 0.17 * radius, '#fff0a0')
+    c.save()
+    c.translate(x, z)
+    c.rotate(-Math.PI / 4)
+    c.scale(radius, radius)
+    c.fillStyle = '#713b24'
+    c.fillRect(-0.79, -0.3, 1.58, 1.12)
+    c.fillStyle = '#fff0bf'
+    c.fillRect(-0.68, -0.24, 1.36, 0.93)
+    c.fillStyle = '#844421'
+    c.fillRect(-0.2, 0.03, 0.4, 0.72)
+    c.beginPath()
+    c.moveTo(-1, -0.03)
+    c.lineTo(0, -0.92)
+    c.lineTo(1, -0.03)
+    c.closePath()
+    c.lineWidth = 0.16
+    c.lineJoin = 'round'
+    c.strokeStyle = '#753b20'
+    c.stroke()
+    c.fillStyle = ['#ff7815', '#ffca21', '#e84024', '#b5c72b'][type]
+    c.fill()
+    c.restore()
   }
 
   const { left, right, top, bottom } = bounds

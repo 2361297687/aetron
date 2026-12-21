@@ -1,65 +1,17 @@
 import { shortKnife, bladeTrail } from './knife.js'
 import { slashPose } from './weapons.js'
 import { punchPose } from './punch.js'
-import { MathUtils } from 'three'
+import { MathUtils, Quaternion, Euler } from 'three'
 import { PI, TAU, cos, sin, group } from '../art.js'
-import { loadCharacter, makeBody, legSegment } from './player-model.js'
+import { loadCharacter, makeBody } from './player-model.js'
+import { scale, walkStride, runStride, footing, maxHipHeight, legAngles } from './footing.js'
 
-const scale = 0.0201
-// Travel over a full left/right gait cycle, in sculpt units.
-const walkStride = 46,
-  runStride = 78
 const mix = MathUtils.lerp
 const ease = (x) => MathUtils.smoothstep(x, 0, 1)
 
 export function moveSpeed(run) {
   // World units per second, independent of the character mesh scale.
   return mix(2.04516, 4.1496, run)
-}
-
-// Ankle target follows the ground backwards at the same speed as the hip
-// travels forwards. On the return pass the heel lifts and the knee folds.
-function walkStep(u) {
-  const stride = walkStride
-  let z,
-    pitch,
-    up = 0
-  if (u < 0.5) {
-    z = stride * (0.25 - u)
-    pitch = -0.205 * (1 - ease(u / 0.13)) + 0.291 * ease((u - 0.36) / 0.14)
-  } else {
-    const t = (u - 0.5) * 2
-    // Land at +stride/4 with the same velocity as at the start of stance.
-    z = stride * (ease(t) - 0.5 * t - 0.25)
-    pitch = 0.291 + 0.107 * sin(PI * t) - 0.496 * ease(t)
-    up = 3.37 * sin(t * PI) ** 2
-  }
-  return { z, pitch, up }
-}
-
-function runStep(u) {
-  // Each foot supports the body for 31% of a cycle, leaving two flight phases.
-  const contact = 0.31
-  const t = Math.max(0, (u - contact) / (1 - contact))
-  const z = runStride * (contact / 2 - u + ease(t))
-  const pitch =
-    -0.18 * (1 - ease(u / 0.1)) +
-    0.54 * ease((u - 0.16) / 0.15) +
-    0.56 * ease(t / 0.32) -
-    1.28 * ease((t - 0.32) / 0.56)
-  const lift = sin(PI * t)
-  return { z, pitch, up: lift * (12 - 4.5 * lift) }
-}
-
-function step(u, run) {
-  const walk = walkStep(u),
-    fast = runStep(u)
-  // Blend before solving the joints so the sole stays above ground.
-  const pitch = mix(walk.pitch, fast.pitch, run)
-  const z = mix(walk.z, fast.z, run)
-  const up = mix(walk.up, fast.up, run)
-  const y = 4.2 * cos(pitch) + (pitch > 0 ? 8.1 : -3.14) * sin(pitch) + up
-  return { y, z, pitch }
 }
 
 export async function loadHero() {
@@ -75,12 +27,14 @@ function hero(scene, template) {
   let weapon = 'fist'
   root.scale.setScalar(scale)
   root.rotation.y = PI / 4 - 0.46
-  function pose(time, amount, phase, run = 0, fight) {
+  const footRotation = new Quaternion(),
+    orientation = new Euler()
+  function pose(time, amount, phase, run = 0, fight, terrain) {
     const w = phase * TAU,
       breath = sin(time * 2.56)
     const sway = amount * sin(w)
-    const walkHeight = 28.59 + 1.9 * sin(w) ** 2
-    const runHeight = 25.8 + 4.7 * sin(w - TAU * 0.112) ** 2
+    const walkHeight = 28.42 + 2.04 * sin(w) ** 2
+    const runHeight = 25.65 + 5.32 * sin(w - TAU * 0.112) ** 2
     const height = mix(30.78, mix(walkHeight, runHeight, run), amount)
     const sprint = run * amount
     const twist = cos(w + 0.44 * run)
@@ -122,7 +76,15 @@ function hero(scene, template) {
       0.024 * sway,
     )
     blink((time + 1.8) % 4.66 < 0.116)
-    for (const { s, shoulder, elbow, hip, knee, ankle, deform } of limbs) {
+    for (const limb of limbs) {
+      const u = (phase + (limb.s > 0 ? 0.5 : 0)) % 1
+      const target = footing(u, run, amount, limb.s, root.rotation.y, root.position, terrain)
+      target.x -= hips.position.x + limb.hip.position.x
+      target.z -= hips.position.z
+      limb.target = target
+      hips.position.y = Math.min(hips.position.y, maxHipHeight(target, target.x, target.z))
+    }
+    for (const { s, shoulder, elbow, hip, knee, ankle, deform, target } of limbs) {
       const u = (phase + (s > 0 ? 0.5 : 0)) % 1
       const swing = cos(u * TAU + 0.44 * run)
       shoulder.rotation.order = 'ZXY'
@@ -158,20 +120,16 @@ function hero(scene, template) {
         shoulder.rotation.z += cut * 0.36
         elbow.rotation.x -= cut * 0.47
       }
-      const dest = step(u, run)
-      const reachZ = mix(s * 2.65, dest.z, amount),
-        down = height - mix(4.2, dest.y, amount)
-      // Equal thigh and shin lengths give a bisector at the two-link IK solution.
-      const halfBend = Math.acos(Math.min(1, Math.hypot(down, reachZ) / (2 * legSegment)))
-      hip.rotation.order = 'ZXY'
-      hip.rotation.z = s * (0.08 + 0.075 * (1 - amount)) + 0.039 * sway
-      hip.rotation.x = -Math.atan2(reachZ, down) - halfBend
-      knee.rotation.x = 2 * halfBend
-      ankle.rotation.set(
-        dest.pitch * amount - hip.rotation.x - knee.rotation.x,
-        s * (0.19 - 0.132 * amount),
-        -hip.rotation.z,
-      )
+      const leg = legAngles(target.x, hips.position.y - target.y, target.z)
+      hip.rotation.set(leg.hip, 0, leg.roll, 'ZXY')
+      knee.rotation.x = leg.knee
+      orientation.set(target.pitch, s * (0.1 - 0.08 * amount), target.roll, 'ZXY')
+      footRotation.setFromEuler(orientation)
+      ankle.quaternion
+        .copy(hip.quaternion)
+        .multiply(knee.quaternion)
+        .invert()
+        .multiply(footRotation)
       deform()
     }
     trace(time, trail)
@@ -191,13 +149,17 @@ function hero(scene, template) {
       knife.visible = weapon === 'knife'
     },
     pose,
-    animate(t, moving, distance, run = 0, fight) {
+    stop() {
+      weight = 0
+      phase = 0
+    },
+    animate(t, moving, distance, run = 0, fight, terrain) {
       const dt = t - lastTime
       lastTime = t
       weight = MathUtils.clamp(weight + dt * (moving ? 8 : -7), 0, 1)
       const stride = mix(walkStride, runStride, run)
       phase = weight === 0 ? 0 : (phase + distance / (scale * stride)) % 1
-      pose(t, ease(weight), phase, run, fight)
+      pose(t, ease(weight), phase, run, fight, terrain)
     },
   }
 }

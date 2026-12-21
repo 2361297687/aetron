@@ -1,6 +1,8 @@
 import * as T from 'three'
-import { r, rand, pick, TAU, PI, sin, cos, group, ball, box, rod, bake } from '../art.js'
-import { leftBank, rightBank, crossings, lanes, laneX, laneZ, road } from './layout.js'
+import { r, rand, pick, TAU, PI, sin, cos, group, ball, box, rod, bake, paint } from '../art.js'
+import { landscape } from './surface.js'
+import { receiveFootsteps } from '../character/shadow.js'
+import { deckHeight, leftBank, rightBank, crossings, lanes, laneX, laneZ, road } from './layout.js'
 // Extend the painted landscape well beyond even the corners of the walking grid.
 const west = -64,
   east = 64,
@@ -50,10 +52,23 @@ function pebble(x, z, w, h, side = false) {
     })
     c.fill()
   }
-  layer(0.036, '#b58056')
-  layer(0.016, '#d3a373')
+  layer(0.052, '#b77b4ad0')
+  layer(0.025, '#d3a373')
   layer(-0.02, '#fff1bd')
-  layer(0, pick(['#f7dda8', '#f6d8a5', '#eac28c', '#f5cd93', '#f9dfa7']))
+  const shade = c.createLinearGradient(x - w * 0.8, z - h, x + w * 0.65, z + h)
+  shade.addColorStop(0, pick(['#ffebb8', '#ffe6ad', '#f2cd99', '#ffdda4', '#ffebbb']))
+  shade.addColorStop(1, '#eabb82')
+  layer(0, shade)
+  const q = points[5]
+  if (w > 0.24 && Math.sin(x * 132 + z * 93) > 0.36) {
+    c.beginPath()
+    c.moveTo(q[0], q[1])
+    c.lineTo(q[0] + 0.026, q[1] + h * 0.37)
+    c.lineTo(q[0] + 0.003, q[1] + h * 0.56)
+    c.strokeStyle = '#aa744f99'
+    c.lineWidth = 0.025
+    c.stroke()
+  }
 }
 export async function paintGround(progress) {
   c.fillStyle = '#90c83b'
@@ -136,16 +151,59 @@ export async function paintGround(progress) {
       if (d < 1.42 && r() < (Math.hypot(x, z) < 2.48 ? 0.86 : 0.4))
         pebble(x, z, rand(0.18, 0.37), rand(0.13, 0.25), false)
     }
+  // Broken rows of longer grass along the verges, with occasional exposed grit.
+  for (let n = 0; n < 30000; n++) {
+    const l = n % 4,
+      u = ((n * 1.6191) % 128) - 64
+    const dist = 1.82 + 0.4 * (1 + sin(n * 3.416))
+    const side = sin(n * 2.465) > 0 ? -1 : 1
+    const x = n % 5 < 3 ? u : laneX(lanes[l], u) + dist * side
+    const z = n % 5 < 3 ? laneZ(u, crossings[n % 3]) + dist * side : u
+    if (road(x, z) < 1.91) continue
+    oval(x, z, 0.086, 0.027, '#4f802b80', n)
+    oval(x - 0.017, z - 0.012, 0.083, 0.023, n % 2 ? '#e5ed619f' : '#a4dd369f', n)
+  }
   for (let i = 0; i < 88000; i++) {
     const x = rand(west, east),
       z = rand(north, south)
     oval(x, z, r() * 0.027 + 0.005, 0.013, pick(['#3826042b', '#ffffd840']))
   }
 }
+// Flat worn stones set flush with the ground, so the walkway does not
+// introduce a new step between the path and the door.
+export function doorstep(x, z, angle, size) {
+  c.save()
+  c.translate(x, z)
+  c.rotate(-angle)
+  c.scale(size, size)
+  for (let i = 0; i < 5; i++) {
+    const d = 0.77 + i * 0.42
+    const u = x + d * size * sin(angle),
+      v = z + d * size * cos(angle)
+    if (road(u, v) < 1.55 || (u > leftBank && u < rightBank)) break
+    c.save()
+    c.translate(0.056 * sin(4 * i), d)
+    c.rotate(0.081 * sin(i * 9 + x))
+    const width = 1.13 - 0.08 * i
+    oval(0, 0, width * 0.78, 0.38, '#b78644aa')
+    for (const [color, dy] of [
+      ['#98623d', 0.05],
+      ['#ffe6a4', -0.05],
+      ['#e7bf87', 0],
+    ]) {
+      c.fillStyle = color
+      c.beginPath()
+      c.roundRect(-width / 2, dy - 0.16, width, 0.31, 0.092)
+      c.fill()
+    }
+    c.restore()
+  }
+  c.restore()
+}
 export function ground(scene) {
   const texture = new T.CanvasTexture(can)
   texture.colorSpace = T.SRGBColorSpace
-  texture.anisotropy = 4
+  const surface = landscape(texture)
   texture.wrapS = texture.wrapT = T.MirroredRepeatWrapping
   for (const [a, b] of [
     [-160, leftBank],
@@ -159,7 +217,7 @@ export function ground(scene) {
         (a - west + (b - a) * uv.getX(i)) / (east - west),
         0.5 + ((uv.getY(i) - 0.5) * 320) / (south - north),
       )
-    const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: texture }))
+    const m = new T.Mesh(g, surface)
     m.receiveShadow = true
     m.rotation.x = -PI / 2
     m.position.x = (a + b) / 2
@@ -180,7 +238,12 @@ export function ground(scene) {
  float n=noise(q+vec2(t,t*.5)+noise(p*4.-t)*1.6)*.7+noise(q*.54-t)*.3;
  vec3 col=mix(vec3(.015,.48,.91),vec3(.08,.84,.98),clamp(n*1.3-.27+max(0.,1.-bank)*.6,0.,1.));
  col=mix(col,vec3(.72,.99,1.),smoothstep(.72,.77,n)*.95);
- col*=.72+.28*smoothstep(0.,.7,bank);if(p.x>8.&&p.x<14.)col*=.6+.4*smoothstep(1.,1.94,abs(p.y));
+ col*=.72+.28*smoothstep(0.,.7,bank);float span=min(abs(p.y),abs(abs(p.y)-16.));
+ col*=.62+.38*smoothstep(1.,2.1,span);
+ float ribbon=noise(p*vec2(4.2,1.9)+vec2(sin(t),-t));
+ float froth=1.-smoothstep(.018,.068,abs(bank-.14-.26*ribbon));
+ col=mix(col,vec3(.88,1.,.94),.85*froth);
+ col+=.08*smoothstep(.42,.74,ribbon)*smoothstep(.3,1.,bank);
  if(abs(bank-.4-n*.36)<.025)col=vec3(.76,.98,1.);
  gl_FragColor=vec4(col,1.);}`,
       }),
@@ -200,7 +263,16 @@ export function bridge(scene) {
     for (let z = north; z < south; z += 0.54) {
       const w = rand(0.23, 0.46)
       ball(p, pick([0xbbbbb0, 0xe1cfb0, 0x929695, 0xd8c9bb]), x, -0.37, z, w, 0.38, 0.41, 0.014)
-      ball(p, pick([0x7cc638, 0x93ce35, 0x9cce39]), x - 0.04 * side, -0.08, z, 0.25, 0.16, 0.48)
+      ball(
+        p,
+        pick([0x7cc638, 0x93ce35, 0x9cce39]),
+        x - 0.04 * side,
+        crossings.some((c) => Math.abs(z - c) < 1.9) ? -0.21 : -0.08,
+        z,
+        0.25,
+        0.16,
+        0.48,
+      )
       if (r() < 0.55) ball(p, 0x80898b, x + w * side, -0.65, z + 0.3, 0.34, 0.19, 0.27)
     }
   }
@@ -212,10 +284,35 @@ function woodenBridge(scene, center) {
   const wood = 0x814225
   for (let j = 0; j < 15; j++) {
     const x = 8.72 + j * 0.35
-    box(p, pick([0xdf9651, 0xd8863d, 0xe6a654]), x, 0.012, 0, 0.34, 0.13, rand(2.92, 3.12), 0.011)
+    const plank = group(p, x, deckHeight(x), 0)
+    plank.rotation.z = Math.atan((deckHeight(x + 0.175) - deckHeight(x - 0.175)) / 0.35)
+    box(
+      plank,
+      pick([0xdf9651, 0xd8863d, 0xe6a654]),
+      0,
+      -0.065,
+      0,
+      0.348,
+      0.13,
+      rand(2.92, 3.12),
+      0.008,
+    )
+    box(plank, 0xf9bd75, -0.154, 0.003, 0, 0.023, 0.009, 2.86)
+    for (let k = 0; k < 3; k++) {
+      box(
+        plank,
+        k === 0 ? 0xb87039 : 0xf5b367,
+        0.095 * sin(k * 4 + j),
+        0.005,
+        0.23 * cos(j + k),
+        0.009,
+        0.004,
+        0.74 + 0.41 * sin(j - k),
+      ).rotation.y = 0.04 * sin(j + k)
+    }
     for (let sign of [-1, 1]) {
-      box(p, 0x9a6138, x + rand(-0.125, 0.125), 0.082, sign * 0.7, 0.014, 0.006, r() + 0.2)
-      ball(p, 0x593725, x, 0.079, sign * 1.17, 0.04, 0.02, 0.04)
+      box(plank, 0x9a6138, rand(-0.125, 0.125), 0.004, sign * 0.7, 0.014, 0.006, r() + 0.2)
+      ball(plank, 0x593725, 0, 0.011, sign * 1.17, 0.04, 0.02, 0.04)
     }
   }
   for (let sign of [-1, 1]) {
@@ -229,5 +326,12 @@ function woodenBridge(scene, center) {
       if (i < 3) box(p, 0xbd7135, x + 0.9, 0.63, z, 1.83, 0.15, 0.14, 0.015)
     }
   }
-  bake(p, scene).position.z = center
+  const bridge = bake(p, scene)
+  bridge.position.z = center
+  const boards = paint.clone()
+  boards.onBeforeCompile = (shader) => {
+    paint.onBeforeCompile(shader)
+    receiveFootsteps(shader)
+  }
+  bridge.children[0].material = boards
 }
