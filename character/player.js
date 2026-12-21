@@ -7,14 +7,15 @@ import { PI, TAU, cos, sin, group } from '../art.js'
 import { loadCharacter, makeBody } from './player-model.js'
 import {
   scale,
-  walkStride,
-  runStride,
+  strideProfile,
+  strideHeight,
   footing,
   maxHipHeight,
   legAngles,
   turnToward,
 } from './footing.js'
 
+const maxAnkleBend = 0.96
 const mix = MathUtils.lerp
 const ease = (x) => MathUtils.smoothstep(x, 0, 1)
 
@@ -36,15 +37,23 @@ function hero(scene, template) {
   let weapon = 'fist'
   root.scale.setScalar(scale)
   root.rotation.y = PI / 4 - 0.46
-  const footRotation = new Quaternion(),
+  const rest = new Quaternion(),
+    footRotation = new Quaternion(),
     orientation = new Euler()
-  function pose(time, amount, phase, run = 0, fight, terrain, ready = fight?.combat ? 1 : 0) {
+  function pose(
+    time,
+    amount,
+    phase,
+    run = 0,
+    fight,
+    terrain,
+    ready = fight?.combat ? 1 : 0,
+    profile = strideProfile(run, root.rotation.y, root.position, terrain),
+  ) {
     const w = phase * TAU,
       breath = sin(time * 2.56)
     const sway = amount * sin(w + 0.12 + 0.51 * run)
-    const walkHeight = 27.62 + 2.86 * sin(w + 0.16) ** 2
-    const runHeight = 25.6 + 4.38 * sin(w - 0.87) ** 2
-    const height = mix(30.78, mix(walkHeight, runHeight, run), amount)
+    const height = mix(30.78, strideHeight(w, run, profile.slope), amount)
     const sprint = run * amount
     const twist = cos(w + 0.11 + 0.43 * run)
     // Wind up, drive the leading shoulder forward and retract the fist.
@@ -96,7 +105,17 @@ function hero(scene, template) {
     setExpression(expression(time, amount, sprint, guard, wind, punch, fight?.hit))
     for (const limb of limbs) {
       const u = (phase + (limb.s > 0 ? 0.5 : 0)) % 1
-      const target = footing(u, run, amount, limb.s, root.rotation.y, root.position, terrain, guard)
+      const target = footing(
+        u,
+        run,
+        amount,
+        limb.s,
+        root.rotation.y,
+        root.position,
+        terrain,
+        guard,
+        profile,
+      )
       target.x -= hips.position.x + limb.hip.position.x
       target.z -= hips.position.z
       limb.target = target
@@ -155,6 +174,10 @@ function hero(scene, template) {
         .multiply(knee.quaternion)
         .invert()
         .multiply(footRotation)
+      // A diagonal step at a ridge can combine a steep roll and pitch.
+      // Limit the bend relative to the shin, independent of body orientation.
+      const bend = ankle.quaternion.angleTo(rest)
+      if (bend > maxAnkleBend) ankle.quaternion.rotateTowards(rest, bend - maxAnkleBend)
       deform()
     }
     trace(time, trail)
@@ -194,9 +217,9 @@ function hero(scene, template) {
       root.rotation.y = turnToward(root.rotation.y, facing, dt, fight?.windup > 0)
       weight = MathUtils.clamp(weight + dt * (moving && distance > 0 ? 6.5 : -6), 0, 1)
       guard = MathUtils.clamp(guard + dt * (fight?.combat ? 8 : -3.6), 0, 1)
-      const stride = mix(walkStride, runStride, run)
-      phase = weight === 0 ? start : (phase + distance / (scale * stride)) % 1
-      pose(t, ease(weight), phase, run, fight, terrain, ease(guard))
+      const profile = strideProfile(run, root.rotation.y, root.position, terrain)
+      phase = weight === 0 ? start : (phase + distance / (scale * profile.length)) % 1
+      pose(t, ease(weight), phase, run, fight, terrain, ease(guard), profile)
     },
   }
 }

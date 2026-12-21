@@ -31,10 +31,6 @@ export function toWorld(u, v) {
 // Coordinates in the camera plane. At 30° pitch each unit of downhill
 // travel projects to half a unit, while elevation projects upward.
 const rise = Math.cos(Math.PI / 6)
-export function projectedDistance(dx, dy, dz) {
-  return Math.hypot((dx - dz) * k, ((dx + dz) * k) / 2 - dy * rise)
-}
-
 export function framing({ bounds, height }, pos, halfWidth, halfHeight) {
   const { left, right, top, bottom } = bounds
   const u = (pos.x - pos.z) * k

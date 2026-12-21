@@ -11,44 +11,90 @@ function ease(t) {
   return t * t * (3 - 2 * t)
 }
 
+// Match stride and step timing to the same incline. A fixed sampling
+// interval keeps the adjustment independent of speed and frame rate.
+export function incline(yaw, pos, height) {
+  if (!height) return 0
+  const x = sin(yaw) * 0.26,
+    z = cos(yaw) * 0.26
+  const rise = (height(pos.x + x, pos.z + z) - height(pos.x - x, pos.z - z)) / 0.52
+  return Math.sign(rise) * ease((Math.abs(rise) - 0.04) / 0.46)
+}
+
+// Take shorter steps across a steep hillside to keep the lower foot
+// in reach without forcing the higher ankle to fold under the body.
+export function strideProfile(run, yaw, pos, height) {
+  const slope = incline(yaw, pos, height)
+  const cross = Math.abs(incline(yaw + PI / 2, pos, height))
+  const length =
+    mix(walkStride, runStride, run) *
+    (1 - 0.15 * max(0, slope) - 0.09 * max(0, -slope)) *
+    (1 - 0.16 * cross)
+  return { slope, cross, length }
+}
+
+export function strideHeight(w, run, slope) {
+  const walk = 27.62 + 2.86 * sin(w + 0.16) ** 2
+  const sprint = 25.6 + 4.38 * sin(w - 0.87) ** 2
+  const descent = 25.56 + 2.88 * sin(w + 0.23 - 0.98 * run) ** 2
+  return mix(mix(walk, sprint, run), descent, max(0, -slope)) + 1.48 * run * max(0, slope)
+}
+
 // One cycle goes from heel strike to the next strike of the same heel.
-// Walk has a brief double support, run has a flight phase between contacts.
-export function step(u, run) {
-  const stance = mix(0.54, 0.3, run) - 0.066 * run * (1 - run)
+export function step(u, run, { slope, cross, length } = strideProfile(run, 0)) {
+  const uphill = max(0, slope),
+    downhill = max(0, -slope)
+  const stance = mix(0.54, 0.3, run) - 0.066 * run * (1 - run) - 0.032 * Math.abs(slope)
   const t = max(0, (u - stance) / (1 - stance))
-  const z = mix(13.45, 10.75, run) + mix(walkStride, runStride, run) * (ease(t) - u)
-  const landing = mix(-0.2, -0.095, run)
-  const push = mix(0.55, 0.72, run)
+  // Plant closer to the hips on a descent so the front knee stays soft
+  // and the rear ankle can push off without folding under the shin.
+  const landingZ =
+    mix(13.45, 10.75, run) - (7.6 - 3 * downhill) * downhill - 0.9 * uphill - 2.7 * cross
+  const z = landingZ + length * (ease(t) - u)
+  const landing = mix(-0.2, -0.095, run) + 0.15 * uphill - 0.07 * downhill
+  const push = mix(0.55, 0.72, run) + 0.17 * Math.abs(slope) + 0.09 * cross
+  const pushAt = 0.48 - max(uphill, cross) * (0.08 + 0.3 * run)
   const pivot =
     landing * (1 - ease(u / (stance * 0.21))) +
-    push * ease((u / stance - 0.48) / 0.52) +
+    push * ease((u / stance - pushAt) / (1 - pushAt)) +
     0.19 * ease(t / 0.22) -
     (push + 0.19 - landing) * ease((t - 0.22) / 0.61)
   const arc = sin(PI * t)
-  const pitch = pivot + 0.53 * run * ease((t - 0.06) / 0.22) * (1 - ease((t - 0.39) / 0.23))
+  const pitch =
+    pivot + (0.53 - 0.38 * downhill) * run * ease((t - 0.06) / 0.22) * (1 - ease((t - 0.39) / 0.23))
   // Reach forward with the shin before lowering the foot for the next stride.
   const reach = ease((t - 0.59) / 0.23) * (1 - ease((t - 0.87) / 0.13))
   const up = mix(
     3.55 * arc ** 2 + 0.5 * reach,
-    4.05 * arc * (1 + 0.59 * cos(PI * t)) + 4.3 * reach,
+    4.05 * arc * (1 + 0.59 * cos(PI * t)) + (4.3 - 2.7 * uphill) * reach,
     run,
   )
-  return { z, pitch, up, pivot }
+  const clearance = up * (1 - 0.5 * downhill * (1 - reach)) + 1.75 * downhill * reach
+  return { z, pitch, up: clearance, pivot }
 }
 
 // Pivot about the heel on landing and about the toes during push-off.
 // The point actually touching the road stays put as the ankle rolls over it.
-function rollOffset(pitch) {
-  return pitch < 0
-    ? 3 * (cos(pitch) - 1) + 3.8 * sin(pitch)
-    : 10 * (1 - cos(pitch)) + 4 * sin(pitch)
+function rollOffset(pitch, ground) {
+  const pivot = pitch < 0 ? -3 : 10
+  const depth = pitch < 0 ? 3.8 : 4
+  return pivot * (cos(ground) - cos(ground + pitch)) + depth * (sin(ground + pitch) - sin(ground))
 }
 
-export function footing(u, run, amount, s, yaw, pos, height, guard = 0) {
-  const gait = step(u, run)
-  const rock = amount * gait.pitch
-  const x = s * mix(9.45 + 0.8 * guard, 6.95, amount)
-  const z = mix(s * (2.65 + 3.4 * guard), gait.z, amount) + rollOffset(amount * gait.pivot)
+export function footing(
+  u,
+  run,
+  amount,
+  s,
+  yaw,
+  pos,
+  height,
+  guard = 0,
+  profile = strideProfile(run, yaw, pos, height),
+) {
+  const gait = step(u, run, profile)
+  const x = s * mix(9.45 + 0.8 * guard, 6.95 - 1.1 * profile.cross, amount)
+  let z = mix(s * (2.65 + 3.4 * guard), gait.z, amount)
   const right = cos(yaw),
     forward = sin(yaw)
   function sample(dx, dz) {
@@ -57,18 +103,18 @@ export function footing(u, run, amount, s, yaw, pos, height, guard = 0) {
       pos.x + scale * ((x + dx) * right + (z + dz) * forward),
       pos.z + scale * ((z + dz) * right - (x + dx) * forward),
     )
-    // A foot close to the edge of a cliff must not snap to the next terrace.
-    return min(10, max(-10, (h - pos.y) / scale))
+    return (h - pos.y) / scale
   }
-  const heel = sample(0, -3),
-    toe = sample(0, 10)
-  const rise = min(0.76, max(-0.76, (toe - heel) / 13))
-  const roll = Math.atan(min(0.68, max(-0.68, (sample(4, 2) - sample(-4, 2)) / 8)))
-  const slope = Math.atan(rise)
+  const rise = min(0.62, max(-0.62, (sample(0, 6) - sample(0, -6)) / 12))
+  const groundPitch = -Math.atan(rise)
+  z += rollOffset(amount * gait.pivot, groundPitch)
+  const cross = min(0.4, max(-0.4, (sample(4, 2) - sample(-4, 2)) / 8))
+  const rock = amount * gait.pitch
   const sole = max(3.8 * cos(rock) - 3 * sin(rock), 4 * cos(rock) + 10 * sin(rock))
-  const y =
-    max(heel + 3 * rise, sample(0, 0)) + sole * hypot(1, rise, Math.tan(roll)) + amount * gait.up
-  return { x, y, z, roll, pitch: rock - slope }
+  // Ignore the next terrace when a foot is close to a cliff.
+  const ground = min(10, max(-10, sample(0, 0)))
+  const y = ground + sole * hypot(1, rise, cross) + amount * gait.up
+  return { x, y, z, roll: Math.atan(cross), pitch: rock + groundPitch }
 }
 
 // Lower the pelvis just enough to reach the lower contact on a cross slope.

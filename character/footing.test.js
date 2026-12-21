@@ -2,6 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   footing,
+  incline,
+  strideProfile,
+  strideHeight,
   maxHipHeight,
   legAngles,
   legSegment,
@@ -80,19 +83,72 @@ test('hip and knee angles reconstruct each planted ankle on level ground, bridge
 })
 
 test('walk has overlapping contacts, run has flight and the ankle rolls around its support', () => {
-  near(step(0.52, 0).up, 0)
-  near(step(0.02, 0).up, 0)
-  assert.ok(step(0.42, 1).up > 0 && step(0.92, 1).up > 0)
-  for (const run of [0, 0.5, 1]) {
-    const stride = walkStride + (runStride - walkStride) * run
-    for (let i = 0; i < 100; i++) {
-      const phase = i / 100
-      if (step(phase, run).up > 0) continue
-      const f = footing(phase, run, 1, 1, 0, {}, null)
-      const [z, y] = f.pitch < 0 ? [-3, -3.8] : [10, -4]
-      const contact = phase * stride + f.z + z * Math.cos(f.pitch) + y * Math.sin(f.pitch)
-      near(contact, step(0, run).z + z)
+  const pos = { x: 0, y: 0, z: 0 }
+  for (const grade of [-0.52, -0.3, 0, 0.3, 0.52]) {
+    const height = (x, z) => grade * z
+    const slope = incline(0, pos, height)
+    near(incline(Math.PI, pos, height), -slope)
+    near(incline(Math.PI / 2, pos, height), 0)
+    const walk = strideProfile(0, 0, pos, height)
+    const sprint = strideProfile(1, 0, pos, height)
+    near(step(0.5, 0, walk).up, 0)
+    near(step(0, 0, walk).up, 0)
+    assert.ok(step(0.42, 1, sprint).up > 0 && step(0.92, 1, sprint).up > 0)
+    const angle = -Math.atan(grade)
+    for (const run of [0, 0.5, 1]) {
+      const profile = strideProfile(run, 0, pos, height)
+      for (let i = 0; i < 100; i++) {
+        const phase = i / 100
+        if (step(phase, run, profile).up > 0) continue
+        const f = footing(phase, run, 1, 1, 0, pos, height)
+        const [z, y] = f.pitch < angle ? [-3, -3.8] : [10, -4]
+        const contact = phase * profile.length + f.z + z * Math.cos(f.pitch) + y * Math.sin(f.pitch)
+        near(contact, step(0, run, profile).z + z * Math.cos(angle) + y * Math.sin(angle))
+      }
     }
+  }
+})
+
+test('descending a ramp keeps knees flexed and prevents the rear foot folding against the shin', () => {
+  const pos = { x: 0, y: 0, z: 0 }
+  for (const grade of [-0.3, -0.45, -0.52]) {
+    const height = (x, z) => grade * z
+    const slope = incline(0, pos, height)
+    for (const run of [0, 0.5, 1]) {
+      for (let i = 0; i < 100; i++) {
+        const phase = i / 100
+        const w = 2 * Math.PI * phase
+        const feet = [-1, 1].map((s) => {
+          const u = (phase + (s > 0 ? 0.5 : 0)) % 1
+          const f = footing(u, run, 1, s, 0, pos, height)
+          f.x -= s * 5.3
+          return f
+        })
+        const pelvis = Math.min(
+          strideHeight(w, run, slope),
+          ...feet.map((f) => maxHipHeight(f, f.x, f.z)),
+        )
+        assert.ok(pelvis > 25 && pelvis < 30)
+        for (const f of feet) {
+          const leg = legAngles(f.x, pelvis - f.y, f.z)
+          assert.ok(Math.abs(f.pitch - leg.hip - leg.knee) < 0.85)
+          if (!run) assert.ok(leg.knee > 0.2 && leg.knee < 2.15)
+        }
+      }
+    }
+  }
+})
+
+test('side slopes shorten strides equally across both sides of the hill', () => {
+  const pos = { x: 0, y: 0, z: 0 }
+  const height = (x, z) => 0.52 * x
+  for (const run of [0, 1]) {
+    const left = strideProfile(run, 0, pos, height)
+    const right = strideProfile(run, Math.PI, pos, height)
+    near(left.length, right.length)
+    assert.ok(left.length < strideProfile(run, 0).length)
+    // Phase advances by actual travel divided by the shortened stride.
+    near(step(0, run, left).z - step(0.2, run, left).z, 0.2 * left.length)
   }
 })
 
