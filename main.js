@@ -58,37 +58,6 @@ player.root.traverse((o) => {
   o.receiveShadow = false
 })
 const dir = new V(1, Math.sqrt(2 / 3), 1).normalize()
-// The player can now reach all four HUD corners. Measure controls only on
-// resize or map change, keeping the two lower-right buttons together.
-const hudGroups = ['header', 'nav', '#inventory', '#run, #reset'].map((selector, i) => ({
-  nodes: [...document.querySelectorAll(selector)],
-  upper: i < 2,
-}))
-function measureHud() {
-  for (const g of hudGroups) {
-    for (const node of g.nodes) node.style.translate = ''
-    const rects = g.nodes.map((node) => node.getBoundingClientRect())
-    g.left = Math.min(...rects.map((r) => r.left)) - 16
-    g.right = Math.max(...rects.map((r) => r.right)) + 10
-    g.top = Math.min(...rects.map((r) => r.top)) - 12
-    g.bottom = Math.max(...rects.map((r) => r.bottom)) + 14
-    g.shift = 0
-  }
-}
-function avoidHud({ offsetX, offsetY }) {
-  const scale = canvas.clientHeight / (2 * camera.top)
-  const px = canvas.clientWidth / 2 + offsetX * scale
-  const py = canvas.clientHeight / 2 + offsetY * scale
-  const pad = scale * 1.13
-  for (const g of hudGroups) {
-    const overlap =
-      px + pad > g.left && px - pad < g.right && py + pad > g.top && py - pad < g.bottom
-    const shift = overlap ? Math.round(g.upper ? py + pad - g.top : py - pad - g.bottom) : 0
-    if (shift === g.shift) continue
-    g.shift = shift
-    for (const node of g.nodes) node.style.translate = shift ? '0 ' + shift + 'px' : ''
-  }
-}
 function resize() {
   const width = canvas.clientWidth,
     height = canvas.clientHeight
@@ -98,7 +67,6 @@ function resize() {
     right = (width / height) * top
   Object.assign(camera, { left: -right, right, top, bottom: -top })
   camera.updateProjectionMatrix()
-  measureHud()
 }
 resize()
 window.addEventListener('resize', resize)
@@ -311,7 +279,6 @@ function follow() {
   const [x, z] = toWorld(view.x, 2 * view.y)
   camera.position.set(x, 0.89, z).addScaledVector(dir, 72)
   camera.lookAt(x, 0.89, z)
-  avoidHud(view)
   const fight = area.hunt?.battle
   const engaged = fight?.monsters.filter((m) => m === fight.target || m.state === 'aggro')
   for (const { obj, x, z, rad, height, base = 0 } of area.props) {
@@ -356,21 +323,9 @@ function villageAnimation(villageRoot, { time, motors, smoke }) {
   }
 }
 const track = minimap(document.getElementById('minimap'))
-const gateName = document.getElementById('gateName')
-const screenPoint = new T.Vector3()
 function updateHud() {
   track(area, pos, player.root.rotation.y, path)
   area.hunt?.updateHud(camera)
-  screenPoint.copy(area.portal.label).project(camera)
-  const x = (1 + screenPoint.x) * canvas.clientWidth * 0.5
-  const y = (1 - screenPoint.y) * canvas.clientHeight * 0.5
-  // Hide the label while the player is walking behind it.
-  screenPoint.copy(pos).project(camera)
-  gateName.hidden =
-    Math.abs(x - ((1 + screenPoint.x) * canvas.clientWidth) / 2) < 0.09 * canvas.clientHeight &&
-    Math.abs(y - ((1 - screenPoint.y) / 2 - 0.05) * canvas.clientHeight) <
-      0.08 * canvas.clientHeight
-  gateName.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)'
 }
 const equipment = wardrobe((gear) => {
   player.equip(gear)

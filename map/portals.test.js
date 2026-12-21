@@ -21,15 +21,19 @@ test('walking or running through the lower gate triggers on contact, including a
   assert.equal(touchesGate(hillGate, 0.5, 15.25, 0.5, 15.25), false)
   assert.equal(touchesGate(villageGate, 0, 49, 0, 49), false)
 })
-test('the ground beneath the return ring is level', () => {
+test('the return ring sits on the upper-right plateau and fits within its edges', () => {
+  const { x, z } = hillGate
+  const u = (x - z) * Math.SQRT1_2,
+    v = (x + z) * Math.SQRT1_2
+  assert.ok(u > hillBounds.right * 0.68 && v < hillBounds.top * 0.8)
+  const y = hillHeight(x, z)
+  assert.ok(y > 6)
   for (let i = 0; i < 32; i++) {
     const a = (i * Math.PI) / 16
-    assert.equal(
-      Math.abs(
-        hillHeight(hillGate.x + gateRadius * Math.sin(a), hillGate.z + gateRadius * Math.cos(a)),
-      ),
-      0,
-    )
+    const px = x + gateRadius * Math.sin(a)
+    const pz = z + gateRadius * Math.cos(a)
+    assert.ok(hillBounds.contains(px, pz) && hillsideOpen(px, pz))
+    assert.equal(hillHeight(px, pz), y)
   }
 })
 test('each rock face blocks movement and its slopes are open', () => {

@@ -129,9 +129,7 @@ export function portal(parent, gate, y) {
   particles.boundingSphere = new T.Sphere(new T.Vector3(0, 1.5, 0), 2.6)
   root.add(particles)
 
-  const label = new T.Vector3(gate.x, y + 3.37, gate.z)
   return {
-    label,
     hit(raycaster) {
       return raycaster.intersectObject(body, false).length > 0
     },
@@ -141,7 +139,6 @@ export function portal(parent, gate, y) {
       ripple.scale.setScalar(1.32 + 0.53 * pulse)
       ripple.material.opacity = 0.88 * sin(PI * pulse)
       spiral.rotation.y = t * 1.65
-      label.y = y + 3.37 + 0.07 * sin(t * 2)
       for (let i = 0; i < particles.count; i++) {
         const beam = i < 16
         const f = (t * (0.28 + 0.045 * (i % 4)) + i * 0.618) % 1

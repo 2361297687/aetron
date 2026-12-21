@@ -3,7 +3,7 @@ import { extent } from './extent.js'
 export { toWorld } from './extent.js'
 const { sin, cos, abs, hypot, min, max, SQRT1_2: k } = Math
 export const hillBounds = extent(37.5, -35, 29)
-export const hillGate = { x: 6, z: 20.75, destination: '射手村' }
+export const hillGate = { x: -2.5, z: -28.5, destination: '射手村' }
 const gateU = (hillGate.x - hillGate.z) * k,
   gateV = (hillGate.x + hillGate.z) * k
 
@@ -28,7 +28,7 @@ export function elevation(u, v) {
   let y =
     0.19 * sin(0.53 * u) * cos(0.41 * v) + 0.16 * cos(0.35 * u - 0.19 * v) + 0.1 * sin(v * 0.63)
   // Level the clearing under the return portal, blending into the rolling meadow.
-  if (v > gateV - 4) y *= ease((hypot(u - gateU, v - gateV) - 2) / 2)
+  if (abs(v - gateV) < 4) y *= ease((hypot(u - gateU, v - gateV) - 2) / 2)
   for (const ridge of ridges) {
     const d = edge(u, ridge) - v
     if (d > 3.66) y += ridge.rise

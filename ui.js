@@ -18,7 +18,7 @@ export function controls(current, player, go) {
     map = $('map'),
     dialog = $('mapDialog'),
     ctx = map.getContext('2d')
-  let unit, ox, oz, lots, gateLabelWidth
+  let unit, ox, oz, lots, gateLabelWidth, labelSide
   const k = Math.SQRT1_2
   function project({ x, z }) {
     return [ox + (x - z) * k * unit, oz + (x + z) * k * unit]
@@ -68,10 +68,11 @@ export function controls(current, player, go) {
     circle(gx, gz, 9, '#edffff')
     c.strokeStyle = '#235386'
     c.fillStyle = '#ffffff'
-    c.textAlign = 'left'
     gateLabelWidth = c.measureText(gate.destination).width
-    c.strokeText(gate.destination, gx + 35, gz + 10)
-    c.fillText(gate.destination, gx + 35, gz + 10)
+    labelSide = gx > map.width / 2 ? -1 : 1
+    c.textAlign = labelSide < 0 ? 'right' : 'left'
+    c.strokeText(gate.destination, gx + labelSide * 35, gz + 10)
+    c.fillText(gate.destination, gx + labelSide * 35, gz + 10)
     const [u, v] = project(player)
     circle(u, v, 23, '#4a2655')
     circle(u, v, 19, '#fffcec')
@@ -93,7 +94,7 @@ export function controls(current, player, go) {
     const [x, z] = toWorld(u, v)
     const { gate } = current()
     const [gx, gz] = project(gate)
-    const dx = ox + u * unit - gx,
+    const dx = (ox + u * unit - gx) * labelSide,
       dz = oz + v * unit - gz
     if (Math.hypot(dx, dz) < 36 || (dx >= 26 && dx < gateLabelWidth + 45 && Math.abs(dz) < 21))
       return go(gate.x, gate.z)
