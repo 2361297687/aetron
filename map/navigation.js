@@ -10,7 +10,11 @@ export function navigation(blocks, bounds = villageBounds, walkable = clearOfRiv
   const px = (i) => (i % w) / 4 + west,
     pz = (i) => ((i / w) | 0) / 4 + north
   const index = (x, z) => Math.round((x - west) * 4) + Math.round((z - north) * 4) * w
-  for (let i = 0; i < n; i++) terrain[i] = walkable(px(i), pz(i))
+  for (let i = 0; i < n; i++) {
+    const x = px(i),
+      z = pz(i)
+    terrain[i] = (!bounds.contains || bounds.contains(x, z)) && walkable(x, z)
+  }
   // Rasterize each obstacle locally instead of scanning every prop for each cell.
   function block(grid, { x, z }, clearance) {
     const x0 = Math.max(west, Math.ceil((x - clearance) * 4) / 4)
@@ -72,17 +76,17 @@ export function navigation(blocks, bounds = villageBounds, walkable = clearOfRiv
     const start = index(from.x, from.z)
     const grid = obstacles.length || !terrain[start] ? terrain.slice() : terrain
     for (const obj of obstacles) block(grid, obj, radius + 0.02)
-    x = Math.max(west, Math.min(east, x))
-    z = Math.max(north, Math.min(south, z))
-    const parent = new Int32Array(n).fill(-1),
-      cost = new Float32Array(n).fill(Infinity),
-      closed = new Uint8Array(n)
+    if (bounds.constrain) [x, z] = bounds.constrain(x, z)
+    else {
+      x = Math.max(west, Math.min(east, x))
+      z = Math.max(north, Math.min(south, z))
+    }
     // A stranded actor may leave its own cell. Never open that tile for
     // other searches or let an escape path cut through the next obstacle.
     if (grid !== terrain) grid[start] = 1
     let goal = index(x, z),
       best = Infinity
-    const score = (i) => Math.hypot(px(i) - x, pz(i) - z)
+    const score = (i) => (px(i) - x) ** 2 + (pz(i) - z) ** 2
     if (!grid[goal])
       for (let i = 0; i < n; i++)
         if (grid[i]) {
@@ -92,6 +96,13 @@ export function navigation(blocks, bounds = villageBounds, walkable = clearOfRiv
             goal = i
           }
         }
+    // Most clicks in the enlarged meadows have a clear line of travel.
+    // Check it before allocating the full set of A* search buffers.
+    if (goal === start) return []
+    if (safe(from.x, from.z, goal)) return [{ x: px(goal), z: pz(goal) }]
+    const parent = new Int32Array(n).fill(-1),
+      cost = new Float32Array(n).fill(Infinity),
+      closed = new Uint8Array(n)
     const pending = [start],
       rank = new Float32Array(n)
     cost[start] = 0
@@ -130,7 +141,10 @@ export function navigation(blocks, bounds = villageBounds, walkable = clearOfRiv
           if (!isFinite(cost[b])) pending.push(b)
           cost[b] = g
           parent[b] = a
-          rank[b] = g + Math.hypot(px(b) - px(goal), pz(b) - pz(goal)) * 4
+          // Octile distance matches the eight allowed movement directions.
+          const ax = Math.abs(px(b) - px(goal)),
+            az = Math.abs(pz(b) - pz(goal))
+          rank[b] = g + 4 * (Math.max(ax, az) + 0.414214 * Math.min(ax, az))
         }
     }
     // Path smoothing must not cut across a circular body between grid samples.

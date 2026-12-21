@@ -2,10 +2,10 @@ import * as T from 'three'
 import { r, rand, pick, TAU, PI, sin, cos, group, ball, box, rod, bake } from '../art.js'
 import { leftBank, rightBank, crossings, lanes, laneX, laneZ, road } from './layout.js'
 // Extend the painted landscape well beyond even the corners of the walking grid.
-const west = -60,
-  east = 68,
-  north = -56,
-  south = 56
+const west = -64,
+  east = 64,
+  north = -64,
+  south = 64
 const s = 32,
   can = document.createElement('canvas')
 can.width = s * (east - west)

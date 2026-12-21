@@ -86,17 +86,17 @@ function terrain(area) {
     circle(c, x + 0.45 * radius, z - 0.2 * radius, 0.17 * radius, '#fff0a0')
   }
 
-  const width = bounds.east - bounds.west,
-    depth = bounds.south - bounds.north
+  const { left, right, top, bottom } = bounds
   c.beginPath()
   c.rect(west, north, east - west, south - north)
-  c.rect(bounds.west, bounds.north, width, depth)
+  c.rotate(-Math.PI / 4)
+  c.rect(left, top, right - left, bottom - top)
   c.fillStyle = '#4b392b80'
   c.fill('evenodd')
   c.setLineDash([0.65, 0.46])
   c.lineWidth = 0.14
   c.strokeStyle = '#fff5ba'
-  c.strokeRect(bounds.west, bounds.north, width, depth)
+  c.strokeRect(left, top, right - left, bottom - top)
   const result = { image, west, north }
   layers.set(area, result)
   return result

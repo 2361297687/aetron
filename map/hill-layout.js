@@ -1,13 +1,12 @@
 // Ridge coordinates run across the camera (u) and downhill towards it (v).
-// World bounds and click targets stay in the same X/Z space as the village.
+import { extent } from './extent.js'
+export { toWorld } from './extent.js'
 const { sin, cos, abs, hypot, min, max, SQRT1_2: k } = Math
-export const hillBounds = { west: -20, east: 20, north: -15, south: 15 }
-export const hillGate = { x: 0, z: hillBounds.south - 1, destination: '射手村' }
+export const hillBounds = extent(37.5, -35, 29)
+export const hillGate = { x: 6, z: 20.75, destination: '射手村' }
 const gateU = (hillGate.x - hillGate.z) * k,
   gateV = (hillGate.x + hillGate.z) * k
-export function toWorld(u, v) {
-  return [(u + v) * k, (v - u) * k]
-}
+
 export const ridges = [
   { v: 0, rise: 2.25, passes: [-2, 10] },
   { v: -9.6, rise: 2.45, passes: [-8, 7] },

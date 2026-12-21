@@ -1,3 +1,4 @@
+import { toWorld } from './map/extent.js'
 import { drawTerrain } from './map/minimap.js'
 
 export function showArea({ name, subtitle, ground }) {
@@ -18,13 +19,17 @@ export function controls(current, player, go) {
     dialog = $('mapDialog'),
     ctx = map.getContext('2d')
   let unit, ox, oz, lots, gateLabelWidth
+  const k = Math.SQRT1_2
+  function project({ x, z }) {
+    return [ox + (x - z) * k * unit, oz + (x + z) * k * unit]
+  }
   function drawMap() {
     const { bounds, houses, gate } = current()
-    const { west, east, north, south } = bounds
+    const { left: west, right: east, top: north, bottom: south } = bounds
     unit = Math.min((map.width - 72) / (east - west), (map.height - 72) / (south - north))
     ox = map.width / 2 - (unit * (west + east)) / 2
     oz = map.height / 2 - (unit * (north + south)) / 2
-    lots = houses.filter(({ x, z }) => x >= west && x <= east && z >= north && z <= south)
+    lots = houses.filter(({ x, z }) => bounds.contains(x, z))
     const c = ctx
     const circle = (x, z, r, col) => {
       c.beginPath()
@@ -41,6 +46,7 @@ export function controls(current, player, go) {
     c.beginPath()
     c.roundRect(west, north, east - west, south - north, 0.66)
     c.clip()
+    c.rotate(Math.PI / 4)
     drawTerrain(c, current())
     c.restore()
     c.font = 'bold 29px sans-serif'
@@ -51,11 +57,11 @@ export function controls(current, player, go) {
     c.lineJoin = 'round'
     for (const { x, z, label } of lots) {
       if (!label) continue
-      c.strokeText(label, ox + x * unit, oz + z * unit + 12)
-      c.fillText(label, ox + x * unit, oz + z * unit + 12)
+      const [px, py] = project({ x, z })
+      c.strokeText(label, px, py + 12)
+      c.fillText(label, px, py + 12)
     }
-    const gx = ox + gate.x * unit,
-      gz = oz + gate.z * unit
+    const [gx, gz] = project(gate)
     circle(gx, gz, 26, '#20528a')
     circle(gx, gz, 22, '#ffffff')
     circle(gx, gz, 18, '#28b5fc')
@@ -66,8 +72,7 @@ export function controls(current, player, go) {
     gateLabelWidth = c.measureText(gate.destination).width
     c.strokeText(gate.destination, gx + 35, gz + 10)
     c.fillText(gate.destination, gx + 35, gz + 10)
-    const u = ox + player.x * unit,
-      v = oz + player.z * unit
+    const [u, v] = project(player)
     circle(u, v, 23, '#4a2655')
     circle(u, v, 19, '#fffcec')
     circle(u, v, 14, '#8a4adf')
@@ -83,11 +88,13 @@ export function controls(current, player, go) {
   map.onclick = (e) => {
     const rect = map.getBoundingClientRect()
     dialog.close()
-    const x = (((e.clientX - rect.left) * map.width) / rect.width - ox) / unit
-    const z = (((e.clientY - rect.top) * map.height) / rect.height - oz) / unit
+    const u = (((e.clientX - rect.left) * map.width) / rect.width - ox) / unit
+    const v = (((e.clientY - rect.top) * map.height) / rect.height - oz) / unit
+    const [x, z] = toWorld(u, v)
     const { gate } = current()
-    const dx = (x - gate.x) * unit,
-      dz = (z - gate.z) * unit
+    const [gx, gz] = project(gate)
+    const dx = ox + u * unit - gx,
+      dz = oz + v * unit - gz
     if (Math.hypot(dx, dz) < 36 || (dx >= 26 && dx < gateLabelWidth + 45 && Math.abs(dz) < 21))
       return go(gate.x, gate.z)
     const house = lots.find((h) => Math.hypot(h.x - x, h.z - z) < 2.2)

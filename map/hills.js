@@ -393,6 +393,6 @@ export async function hills(root, progress) {
     gate: hillGate,
     name: '射手村北部小山',
     subtitle: 'NORTHERN HILLS',
-    spawn: [0, 9],
+    spawn: [hillGate.x - 5.5, hillGate.z - 5.5],
   }
 }

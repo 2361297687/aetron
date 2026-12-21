@@ -1,5 +1,5 @@
-// The playable rectangle is independent of how far the landscape is drawn.
-export const bounds = { west: -32, east: 40, north: -26, south: 26 }
+import { extent } from './extent.js'
+export const bounds = extent(64, -61, 56)
 export const leftBank = 8.9,
   rightBank = 13.5
 export const crossings = [-16, 0, 16]

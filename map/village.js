@@ -249,10 +249,16 @@ export async function village(scene, progress) {
     [-39, -6.1, 1.38, 0, 0.96],
     [-8.5, 34.3, 0.55, 2, 0.92],
     [23.2, -34.1, 0.4, 2, 0.92],
-    [48, 10.4, 0.35, 1, 1],
+    [44, 5.2, -0.68, 1, 0.92],
+    [-43, 11.1, 0.85, 0, 0.93],
+    [-33.7, 26.4, 1.6, 2, 0.84],
+    [-6.5, 44.2, 1.23, 1, 0.95],
+    [4.6, -47.2, -0.46, 0, 0.91],
+    [-12, -42, 1.4, 1, 0.91],
+    [36.8, -23.8, -0.94, 2, 0.89],
     [-25, 33, 0.51, 1, 0.89],
     [3.9, -33.6, 0.8, 0, 0.94],
-    [47, -21.93, 1.2, 2, 0.87],
+    [40.75, -20.9, -0.28, 2, 0.87],
   ])
     home(...lot)
   await progress(50)
@@ -388,13 +394,15 @@ export async function village(scene, progress) {
   ])
     birch(x, z, k)
   // Scattered groves and clearings, never a ring of trees at the boundary.
-  for (let j = 0; j < 394; j++) {
-    const x = rand(-52, 60),
-      z = rand(-47, 47)
+  for (let j = 0; j < 660; j++) {
+    const x = rand(-64, 64),
+      z = rand(-64, 64)
     if (
       (x > -15 && x < 22 && Math.abs(z) < 14) ||
-      ((Math.abs(x - bounds.west) < 1.6 || Math.abs(x - bounds.east) < 1.6) &&
-        (Math.abs(z - bounds.north) < 1.6 || Math.abs(z - bounds.south) < 1.6)) ||
+      !bounds.contains(x, z) ||
+      (Math.abs((x - z) * Math.SQRT1_2) > bounds.right - 1.6 &&
+        ((x + z) * Math.SQRT1_2 < bounds.top + 1.6 ||
+          (x + z) * Math.SQRT1_2 > bounds.bottom - 1.6)) ||
       road(x, z) < 3.32 ||
       (x > leftBank - 1.34 && x < rightBank + 1.34) ||
       houses.some(({ door }) => Math.hypot(door[0] - x, door[1] - z) < 2.6) ||
@@ -406,9 +414,11 @@ export async function village(scene, progress) {
   bridge(scene)
   const entrances = houses.map(({ door: [x, z] }) => ({ x, z, rad: 1.02 }))
   // Garden beds and wildflowers are distributed in local batches for culling.
-  for (let i = -50; i < 58; i += 6) {
-    if ((i + 50) % 18 === 0) await progress(60 + ((i + 50) / 18) * 4)
-    for (let j = -44; j < 44; j += 6) {
+  for (let i = -66; i < 66; i += 6) {
+    if ((i + 66) % 24 === 0) await progress(60 + ((i + 66) / 24) * 4)
+    for (let j = -66; j < 66; j += 6) {
+      const [bx, bz] = bounds.constrain(i + 3, j + 3)
+      if (Math.hypot(i + 3 - bx, j + 3 - bz) > 7) continue
       const p = group()
       const density =
         Math.abs(i) < 14 && Math.abs(j) < 14

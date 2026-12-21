@@ -18,8 +18,8 @@ test('walking or running through the lower gate triggers on contact, including a
     false,
   )
   assert.equal(touchesGate(villageGate, x, -24, x, -26), false)
-  assert.equal(touchesGate(hillGate, 0, 9, 0, 9), false)
-  assert.equal(touchesGate(villageGate, 0, 21, 0, 21), false)
+  assert.equal(touchesGate(hillGate, 0.5, 15.25, 0.5, 15.25), false)
+  assert.equal(touchesGate(villageGate, 0, 49, 0, 49), false)
 })
 test('the ground beneath the return ring is level', () => {
   for (let i = 0; i < 32; i++) {
@@ -42,7 +42,7 @@ test('each rock face blocks movement and its slopes are open', () => {
 })
 test('paths from the hillside entrance reach the summit and the return portal', () => {
   const route = navigation([], hillBounds, hillsideOpen)
-  let last = { x: 0, z: 9 }
+  let last = { x: 0.5, z: 15.25 }
   for (const goal of [
     { x: -14, z: -14 },
     { x: hillGate.x, z: hillGate.z },

@@ -1,7 +1,6 @@
-import { bounds } from './layout.js'
 export { hillGate } from './hill-layout.js'
 
-export const villageGate = { x: 0, z: bounds.south - 0.75, destination: '射手村北部小山' }
+export const villageGate = { x: 0, z: 53.5, destination: '射手村北部小山' }
 export const gateRadius = 1.32
 
 // A short segment may graze the rim even when both frame positions are outside.

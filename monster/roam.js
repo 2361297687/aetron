@@ -13,11 +13,7 @@ function waypoint(m, area, hero, others, random) {
     const a = random() * Math.PI * 2
     const r = roamRadius * Math.sqrt(random())
     const p = { x: m.home.x + Math.sin(a) * r, z: m.home.z + Math.cos(a) * r }
-    if (
-      bounds &&
-      (p.x < bounds.west || p.x > bounds.east || p.z < bounds.north || p.z > bounds.south)
-    )
-      continue
+    if (bounds && !bounds.contains(p.x, p.z)) continue
     const d = distance(m, p)
     if (d < 1.2 || d > 4.5 || !route.clear(m, p)) continue
     if (gate && availableStep(m, p, d, [gate], height, gateRadius + 1.05) < d) continue

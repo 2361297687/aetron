@@ -1,28 +1,64 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { edge, hillBounds, hillsideOpen, ridges, toWorld } from './hill-layout.js'
+import { edge, hillHeight, hillBounds, hillsideOpen, ridges, toWorld } from './hill-layout.js'
 import { villageGate, gateRadius } from './gates.js'
 import { contact } from '../monster/contact.js'
+import { framing } from './extent.js'
 import { navigation } from './navigation.js'
 import { bounds, crossings, leftBank, rightBank, bridgeAt } from './layout.js'
 
 const route = navigation([])
 const origin = { x: 0, z: 0 }
 
-test('the walking rectangle has three times the original area', () => {
-  assert.equal((bounds.east - bounds.west) * (bounds.south - bounds.north), 3 * 39 * 32)
+test('each screen-aligned walking area is twice its previous size', () => {
+  for (const [b, previous] of [
+    [bounds, 72 * 52],
+    [hillBounds, 40 * 30],
+  ]) {
+    assert.ok(Math.abs((b.right - b.left) * (b.bottom - b.top) - 2 * previous) < 1e-9)
+  }
 })
 
-test('outside clicks stop at all four edges and corners without wrapping', () => {
-  const { west, east, north, south } = bounds
-  for (const x of [west, 0, east]) {
-    for (const z of [north, 0, south]) {
-      if (!x && !z) continue
-      const path = route(origin, x * 3, z * 3)
-      assert.deepEqual(path.at(-1), { x, z })
-      assert.deepEqual(route(path.at(-1), x * 3, z * 3), [])
-      for (const point of path) {
-        assert.ok(point.x >= west && point.x <= east && point.z >= north && point.z <= south)
+test('outside clicks stop at all four screen edges and corners without wrapping', () => {
+  for (const b of [bounds, hillBounds]) {
+    const walk = navigation([], b, () => true)
+    for (const u of [b.left, 0, b.right]) {
+      for (const v of [b.top, 0, b.bottom]) {
+        if (!u && !v) continue
+        const [x, z] = toWorld(u, v).map((n) => Math.round(n * 4) / 4)
+        const path = walk(origin, x * 3, z * 3)
+        assert.deepEqual(path.at(-1), { x, z })
+        assert.deepEqual(walk(path.at(-1), x * 3, z * 3), [])
+        assert.ok(!walk.clear(path.at(-1), { x: x * 1.02, z: z * 1.02 }))
+        for (const point of path) assert.ok(b.contains(point.x, point.z))
+      }
+    }
+  }
+})
+
+test('camera holds at the screen edges on level and elevated terrain', () => {
+  for (const area of [
+    { bounds, height: () => 0 },
+    { bounds: hillBounds, height: hillHeight },
+  ]) {
+    const b = area.bounds
+    for (const width of [4.2, 15.1, 23]) {
+      const cameraAt = (u, v) => {
+        const [x, z] = toWorld(u, v)
+        return framing(area, { x, z, y: area.height(x, z) }, width, 8.5)
+      }
+      const centered = cameraAt(0, 0)
+      assert.equal(centered.offsetX, 0)
+      assert.equal(centered.offsetY, 0)
+      for (const u of [b.left, b.right]) {
+        for (const v of [b.top, b.bottom]) {
+          const edge = cameraAt(u, v)
+          const inside = cameraAt(u - Math.sign(u), v - Math.sign(v))
+          assert.ok(Math.abs(edge.x - inside.x) < 1e-8)
+          assert.ok(Math.abs(edge.y - cameraAt(u, v - Math.sign(v)).y) < 1e-8)
+          assert.ok(edge.offsetX * Math.sign(u) > width - 1 && Math.abs(edge.offsetX) < width)
+          assert.ok(edge.offsetY * Math.sign(v) > 7.2 && Math.abs(edge.offsetY) < 8.5)
+        }
       }
     }
   }
@@ -119,7 +155,7 @@ test('reset selects the nearest different open cell, outside portals and living 
     villageGate,
     hazards[1],
     { x: 11, z: 7 },
-    { x: bounds.east, z: bounds.north },
+    { x: bounds.east, z: bounds.east - 64 },
   ]) {
     const landing = route.nearestSafe(point, hazards)
     assert.ok(Math.hypot(landing.x - point.x, landing.z - point.z) < 4)

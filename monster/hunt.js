@@ -48,6 +48,9 @@ export function hunt(area, hero) {
   }
   function updateHud(cam) {
     camera = cam
+    point.copy(hero).project(camera)
+    const hx = point.x,
+      hy = point.y
     for (const { root, label, impact, m } of views) {
       const { x, y, z } = root.position
       place(label, x, y, z)
@@ -57,11 +60,11 @@ export function hunt(area, hero) {
       // Keep a nameplate from covering the player's face in a vertical melee.
       if (
         !label.hidden &&
-        Math.abs(point.x) * innerWidth < 126 &&
-        point.y > -0.04 &&
-        point.y < 0.18
+        Math.abs(point.x - hx) * innerWidth < 126 &&
+        point.y > hy + 0.05 &&
+        point.y < hy + 0.27
       ) {
-        label.style.top = '56%'
+        label.style.top = (1 - hy) * 50 + 1 + '%'
       }
       label.classList.toggle('hostile', m.state === 'aggro')
       label.classList.toggle('locked', m === battle.target)
