@@ -3,7 +3,7 @@ import { extent } from './extent.js'
 export { toWorld } from './extent.js'
 const { sin, cos, abs, hypot, min, max, SQRT1_2: k } = Math
 export const hillBounds = extent(37.5, -35, 29)
-export const hillGate = { x: -2.5, z: -28.5, destination: '射手村' }
+export const hillGate = { x: -0.25, z: 25.75, destination: '射手村' }
 const gateU = (hillGate.x - hillGate.z) * k,
   gateV = (hillGate.x + hillGate.z) * k
 

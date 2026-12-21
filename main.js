@@ -127,7 +127,7 @@ async function buildMap(name, progress) {
     bounds,
     height: (x, z) => (bridgeAt(x, z) ? 0.079 : 0),
     gate: villageGate,
-    spawn: [villageGate.x, villageGate.z - 4.5],
+    spawn: [villageGate.x, villageGate.z + 4.5],
     name: '射手村',
     subtitle: 'ARCHER VILLAGE',
     animate: villageAnimation(root, data),
@@ -154,7 +154,7 @@ export async function prepareMap(name, progress, enter) {
   renderer.shadowMap.needsUpdate = true
   const [x, z] = first ? [0, 0] : area.spawn
   pos.set(x, area.height(x, z), z)
-  if (!first) player.root.rotation.y = Math.PI
+  if (!first) player.root.rotation.y = area.gate === villageGate ? 0 : Math.PI
   area.hunt?.active(true)
   area.hunt?.battle.equip(player.weapon)
   showArea(area)

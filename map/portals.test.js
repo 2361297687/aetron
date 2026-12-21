@@ -2,11 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { portal } from './portal.js'
+import { bounds, road } from './layout.js'
 import { navigation } from './navigation.js'
 import { hillBounds, hillsideOpen, hillHeight, edge, ridges, toWorld } from './hill-layout.js'
 import { touchesGate, gateRadius, villageGate, hillGate } from './gates.js'
 
-test('walking or running through the lower gate triggers on contact, including a grazing step', () => {
+test('walking or running through the village gate triggers on contact, including a grazing step', () => {
   const { x, z } = villageGate
   assert.equal(touchesGate(villageGate, x, z - 2, x, z - 1), true)
   assert.equal(
@@ -19,21 +20,36 @@ test('walking or running through the lower gate triggers on contact, including a
   )
   assert.equal(touchesGate(villageGate, x, -24, x, -26), false)
   assert.equal(touchesGate(hillGate, 0.5, 15.25, 0.5, 15.25), false)
-  assert.equal(touchesGate(villageGate, 0, 49, 0, 49), false)
+  assert.equal(touchesGate(villageGate, x, z + 4.5, x, z + 4.5), false)
 })
-test('the return ring sits on the upper-right plateau and fits within its edges', () => {
+test('both gates sit in opposite corner regions in the on-screen map', () => {
+  for (const [gate, b, cornerX, cornerY] of [
+    [villageGate, bounds, bounds.right, bounds.top],
+    [hillGate, hillBounds, hillBounds.left, hillBounds.bottom],
+  ]) {
+    const u = (gate.x - gate.z) * Math.SQRT1_2
+    const v = (gate.x + gate.z) * Math.SQRT1_2
+    assert.ok(Math.abs(u - cornerX) < (b.right - b.left) / 6)
+    assert.ok(Math.abs(v - cornerY) < (b.bottom - b.top) / 6)
+  }
+})
+test('the village gate is reachable on the upper-right road', () => {
+  const { x, z } = villageGate
+  assert.ok(road(x, z) < 0.5)
+  const route = navigation([])
+  assert.deepEqual(route({ x: 0, z: 0 }, x, z).at(-1), { x, z })
+  assert.ok(route.clear(villageGate, { x, z: z + 4.5 }))
+})
+test('the return ring sits on level ground in the lower-left corner of the hills', () => {
   const { x, z } = hillGate
-  const u = (x - z) * Math.SQRT1_2,
-    v = (x + z) * Math.SQRT1_2
-  assert.ok(u > hillBounds.right * 0.68 && v < hillBounds.top * 0.8)
   const y = hillHeight(x, z)
-  assert.ok(y > 6)
+  assert.equal(Math.abs(y), 0)
   for (let i = 0; i < 32; i++) {
     const a = (i * Math.PI) / 16
     const px = x + gateRadius * Math.sin(a)
     const pz = z + gateRadius * Math.cos(a)
     assert.ok(hillBounds.contains(px, pz) && hillsideOpen(px, pz))
-    assert.equal(hillHeight(px, pz), y)
+    assert.equal(Math.abs(hillHeight(px, pz) - y), 0)
   }
 })
 test('each rock face blocks movement and its slopes are open', () => {

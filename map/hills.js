@@ -270,13 +270,21 @@ export async function hills(root, progress) {
       make(p)
       models.set(make, bake(p, null))
     }
+    const [x, z] = toWorld(u, v)
+    if (make === pine || make === tree) {
+      // Keep foreground treetops below the ring at the fixed 30° pitch.
+      const dx = x - hillGate.x,
+        dz = z - hillGate.z
+      const depth = (dx + dz) * Math.SQRT1_2
+      if (depth > 0 && Math.abs(dx - dz) * Math.SQRT1_2 < 3.5)
+        scale = Math.min(scale, Math.max(0.3, ((depth - 1.6) * Math.tan(PI / 6)) / height))
+    }
     const obj = models.get(make).clone()
     const y = elevation(u, v)
     obj.position.set(u, y - 0.055, v)
     obj.rotation.y = angle
     obj.scale.setScalar(scale)
     valley.add(obj)
-    const [x, z] = toWorld(u, v)
     if (radius) blocks.push({ x, z, rad: radius * scale })
     if (height) props.push({ x, z, obj, rad: radius * scale, height: height * scale, base: y })
     shadow(u, v, scale * (height ? 1.59 : 0.71))
