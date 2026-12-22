@@ -1,3 +1,4 @@
+import { attacks } from '../character/attack.js'
 import { weapons } from '../character/weapons.js'
 import { roam } from './roam.js'
 import { availableStep, contact } from './contact.js'
@@ -66,53 +67,34 @@ function move(m, d, hero, height) {
   }
 }
 
-// Simulation is independent of rendering. The hero's position and route are
-// shared with ordinary click movement so that portals keep working in combat.
 export function encounter(area, hero, spawns = homes, random = Math.random) {
   const monsters = spawns.map((home, index) => ({ home, index }))
-  const state = {
-    monsters,
-    hero,
-    target: null,
-    hit: 0,
-    cooldown: 0,
-    windup: 0,
-    hand: 1,
-    weapon: 'fist',
-    lastWeapon: null,
-  }
+  const state = attacks(strike)
+  const advance = state.update
   const { route, height } = area
   const close = (a, b, r) =>
     distance(a, b) <= r && Math.abs(height(a.x, a.z) - height(b.x, b.z)) < 1 && route.clear(a, b)
-  let destination,
-    guardRemaining = 0
-  function cancel() {
-    state.windup = 0
-    state.target = null
-  }
   function reset() {
-    cancel()
-    Object.assign(state, { hit: 0, cooldown: 0, lastWeapon: null })
-    state.combat = false
-    guardRemaining = 0
+    state.cancel()
     monsters.forEach(restore)
   }
   reset()
-  function equip(key) {
-    if (state.weapon === key) return
-    state.weapon = key
-    state.combat = false
-    guardRemaining = 0
-    // Cancel an unfinished swing, but never bypass recovery with a swap.
-    state.windup = 0
-    state.lastWeapon = null
-    destination = null
-  }
-  function select(m) {
-    if (!m.hp || state.target === m) return
-    cancel()
-    state.target = m
-    destination = null
+
+  function inReach(yaw = null) {
+    let best = null,
+      score = Infinity
+    const reach = weapons[state.weapon].reach
+    for (const m of monsters) {
+      if (!m.hp || !close(hero, m, reach)) continue
+      const alignment = yaw === null ? 1 : Math.cos(facing(hero, m) - yaw)
+      if (alignment < 0.5) continue
+      const rank = distance(hero, m) + reach * (1 - alignment)
+      if (rank < score) {
+        best = m
+        score = rank
+      }
+    }
+    return best
   }
   function pursue(m, dt) {
     if (
@@ -140,10 +122,6 @@ export function encounter(area, hero, spawns = homes, random = Math.random) {
     move(m, 2.58 * dt, hero, height)
   }
 
-  function pathTo(x, z) {
-    const obstacles = monsters.filter((m) => m.hp && m !== state.target)
-    return route(hero, x, z, obstacles, contact)
-  }
   function playerStep(to, d) {
     return availableStep(
       hero,
@@ -153,9 +131,7 @@ export function encounter(area, hero, spawns = homes, random = Math.random) {
       height,
     )
   }
-  function simulate(dt, player) {
-    state.hit = Math.max(0, state.hit - dt)
-    state.cooldown = Math.max(0, state.cooldown - dt)
+  function update(dt) {
     for (const m of monsters) {
       m.hit = Math.max(0, m.hit - dt)
       m.cooldown = Math.max(0, m.cooldown - dt)
@@ -165,8 +141,7 @@ export function encounter(area, hero, spawns = homes, random = Math.random) {
       } else if (m.stun > 0) {
         m.stun = Math.max(0, m.stun - dt)
       } else if (m.state === 'idle') {
-        if (state.target !== m || distance(m, hero) > 2.1) roam(m, dt, area, hero, monsters, random)
-        else m.waypoint = null
+        roam(m, dt, area, hero, monsters, random)
       } else if (m.state === 'return') {
         if (m.repath <= 0) {
           m.path = route(m, m.home.x, m.home.z, [hero], contact)
@@ -179,29 +154,11 @@ export function encounter(area, hero, spawns = homes, random = Math.random) {
         pursue(m, dt)
       }
     }
-    const target = state.target
+    advance(dt)
+  }
+  function strike(yaw, spec) {
+    const target = inReach(yaw)
     if (!target) return
-    const spec = weapons[state.weapon]
-    if (!close(hero, target, spec.reach)) {
-      state.windup = 0
-      if (!destination || distance(destination, target) > 0.25) {
-        player.walk(target.x, target.z)
-        destination = { x: target.x, z: target.z }
-      }
-      return
-    }
-    player.stop()
-    player.face(facing(hero, target))
-    destination = null
-    if (state.cooldown > 0) return
-    if (!state.windup) {
-      state.windup = spec.windup
-      state.lastWeapon = state.weapon
-      if (state.weapon === 'fist') state.hand *= -1
-    }
-    state.windup = Math.max(0, state.windup - dt)
-    if (state.windup > 0) return
-    state.cooldown = spec.recovery
     if (target.state !== 'aggro') {
       target.state = 'aggro'
       target.cooldown = 0.56
@@ -215,19 +172,7 @@ export function encounter(area, hero, spawns = homes, random = Math.random) {
     target.hp -= target.lastDamage
     target.stun = target.hp ? spec.stun : 0
     target.hit = 0.36
-    if (!target.hp) {
-      target.state = 'dead'
-      cancel()
-    }
+    if (!target.hp) target.state = 'dead'
   }
-  function update(dt, player) {
-    simulate(dt, player)
-    // Stay ready between strikes and briefly after the last hit. Selecting a
-    // distant target raises the guard without provoking a neutral mushroom.
-    if (state.weapon !== 'fist') return
-    const contactNow = state.hit > 0 || (state.lastWeapon === 'fist' && state.cooldown > 0)
-    guardRemaining = contactNow ? 2 : Math.max(0, guardRemaining - dt)
-    state.combat = !!state.target || guardRemaining > 0
-  }
-  return Object.assign(state, { update, select, reset, cancel, equip, pathTo, playerStep })
+  return Object.assign(state, { monsters, hero, update, reset, playerStep, inReach })
 }

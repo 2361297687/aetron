@@ -8,10 +8,11 @@ import { villageGate, gateRadius, touchesGate } from './map/gates.js'
 import { trackShadow } from './character/shadow.js'
 import { bounds, villageHeight } from './map/layout.js'
 import { wardrobe } from './character/wardrobe.js'
-import { pace } from './character/footing.js'
+import { attacks } from './character/attack.js'
+import { bindInput, movePlayer } from './character/controls.js'
 import { loadHero, moveSpeed } from './character/player.js'
 import { navigation } from './map/navigation.js'
-import { PI, TAU, cos, sin, V, group, paint } from './art.js'
+import { V, group, paint } from './art.js'
 const canvas = document.querySelector('#world'),
   renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
 const scene = new T.Scene(),
@@ -49,7 +50,7 @@ let area, enterMap
 
 // The player shares depth, lighting and occluders with the village.
 let updateShadow
-let player, pos, equipment, isRunning
+let player, pos, equipment, isRunning, input
 async function initPlayer() {
   const hero = await loadHero()
   player = hero(scene)
@@ -57,9 +58,15 @@ async function initPlayer() {
   pos = player.root.position
   equipment = wardrobe(hero, (gear) => {
     player.equip(gear)
-    area?.hunt?.battle.equip(player.weapon)
+    area?.battle.equip(player.weapon)
   })
-  isRunning = controls(() => area, pos, go)
+  isRunning = controls(() => area, pos)
+  input = bindInput((aim) => {
+    const nearby = area.battle.inReach?.()
+    const yaw =
+      aim?.yaw ?? (nearby ? bearing(nearby) : (input.read()?.yaw ?? player.root.rotation.y))
+    attack(yaw)
+  })
 }
 const dir = new V(1, Math.sqrt(2 / 3), 1).normalize()
 function resize() {
@@ -80,30 +87,11 @@ function resize() {
 }
 resize()
 window.addEventListener('resize', resize)
-function disc(parent, inner, outer, color, opacity = 1) {
-  const mesh = new T.Mesh(
-    new T.RingGeometry(inner, outer, 56),
-    new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
-  )
-  parent.add(mesh)
-  mesh.rotation.x = -PI / 2
-  return mesh
-}
-const goal = group(scene)
-disc(goal, 0.32, 0.405, 0xffffff)
-disc(goal, 0.411, 0.47, 0xffbc23)
-const pointer = new T.Mesh(
-  new T.ConeGeometry(0.18, 0.34, 4),
-  new T.MeshBasicMaterial({ color: 0xffe244 }),
-)
-goal.add(pointer)
-pointer.rotation.x = PI
 const dialog = document.getElementById('mapDialog'),
   tip = document.querySelector('#tip')
 const ray = new T.Raycaster(),
   floor = new T.Plane(new V(0, 1, 0), 0)
-let path = [],
-  speed = 0
+let speed = 0
 async function buildMap(name, progress) {
   const root = group()
   if (name === villageGate.destination) {
@@ -148,7 +136,7 @@ export async function prepareMap(name, progress, enter) {
     area.hunt?.active(false)
     scene.remove(area.root)
   }
-  path = []
+  input.clear()
   speed = 0
   let next = maps.get(name)
   if (!next) {
@@ -165,7 +153,8 @@ export async function prepareMap(name, progress, enter) {
     player.stop()
   }
   area.hunt?.active(true)
-  area.hunt?.battle.equip(player.weapon)
+  area.battle = area.hunt?.battle ?? attacks()
+  area.battle.equip(player.weapon)
   showArea(area)
   resize()
   await progress(92)
@@ -177,33 +166,11 @@ export async function prepareMap(name, progress, enter) {
   }
 }
 
-function align(marker, x, z, lift) {
-  const h = area.height
-  marker.position.set(x, h(x, z) + lift, z)
-  if (!area.ground) marker.rotation.set(0, 0, 0)
-  else {
-    const up = new V(h(x - 0.2, z) - h(x + 0.2, z), 0.4, h(x, z - 0.2) - h(x, z + 0.2)).normalize()
-    marker.quaternion.setFromUnitVectors(new V(0, 1, 0), up)
-  }
-}
-const fighter = {
-  walk,
-  stop() {
-    if (path.length) path = []
-  },
-  face(yaw) {
-    player.face(yaw)
-  },
-}
-function go(x, z) {
-  area.hunt?.battle.cancel()
-  walk(x, z)
-}
 const resetDialog = document.getElementById('resetDialog')
 document.getElementById('reset').onclick = () => resetDialog.showModal()
 document.getElementById('cancelReset').onclick = () => resetDialog.close()
 document.getElementById('confirmReset').onclick = () => {
-  const battle = area.hunt?.battle
+  const battle = area.battle
   const hazards = [{ ...area.gate, rad: gateRadius + 0.02 }]
   for (const m of battle?.monsters ?? []) {
     if (m.hp) hazards.push({ x: m.x, z: m.z, rad: contact + 0.02 })
@@ -211,95 +178,59 @@ document.getElementById('confirmReset').onclick = () => {
   const safe = area.route.nearestSafe(pos, hazards)
   if (safe) {
     battle?.cancel()
-    fighter.stop()
+    input.clear()
+    speed = 0
     player.stop()
     pos.set(safe.x, area.height(safe.x, safe.z), safe.z)
-    goal.visible = false
     follow()
   }
   resetDialog.close()
 }
-function walk(x, z) {
-  path = area.hunt ? area.hunt.battle.pathTo(x, z) : area.route(pos, x, z)
-  if (path.length) {
-    tip.style.opacity = 0
-    align(goal, path.at(-1).x, path.at(-1).z, 0.075)
-  }
+function bearing(point) {
+  return Math.atan2(point.x - pos.x, point.z - pos.z)
+}
+function attack(yaw) {
+  tip.style.opacity = 0
+  area.battle.attack(yaw)
 }
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || !e.isPrimary) return
+  if (
+    e.button !== 0 ||
+    e.pointerType === 'touch' ||
+    !area ||
+    document.querySelector('dialog[open]')
+  )
+    return
+  const box = canvas.getBoundingClientRect()
   ray.setFromCamera(
     new T.Vector2(
-      (e.clientX / canvas.clientWidth) * 2 - 1,
-      1 - (e.clientY / canvas.clientHeight) * 2,
+      ((e.clientX - box.left) * 2) / box.width - 1,
+      1 - ((e.clientY - box.top) * 2) / box.height,
     ),
     camera,
   )
-  if (area.hunt?.pick(ray)) return
-  if (area.portal.hit(ray)) return go(area.gate.x, area.gate.z)
-  const target = area.ground
-    ? ray.intersectObject(area.ground, false)[0]?.point
-    : ray.ray.intersectPlane(floor, new V())
-  if (target) go(target.x, target.z)
+  const enemy = area.hunt?.pick(ray)
+  // Aim relative to the player's projected centre, including at map edges.
+  floor.constant = -(pos.y + 0.89)
+  const point = enemy ?? ray.ray.intersectPlane(floor, new V())
+  if (point) attack(bearing(point))
 })
-function travel(dt) {
-  if (!path.length) {
+
+function travel(dt, dir) {
+  if (!dir) {
     speed = 0
     return 0
   }
-  const dx = path[0].x - pos.x,
-    dz = path[0].z - pos.z
-  const remaining = path.length === 1 ? Math.hypot(dx, dz) : Infinity
-  if (remaining === 0) {
-    path.shift()
-    speed = 0
-    return 0
+  tip.style.opacity = 0
+  const top = moveSpeed(run)
+  speed = Math.min(top, speed + (dt * top) / 0.14)
+  const x = pos.x,
+    z = pos.z
+  const travelled = movePlayer(pos, dir, speed * dt, area)
+  if (touchesGate(area.gate, x, z, pos.x, pos.z)) {
+    enterMap(area.gate.destination)
+    return null
   }
-  const heading = Math.atan2(dx, dz)
-  player.face(heading)
-  const turn = heading - player.root.rotation.y
-  speed = pace(speed, moveSpeed(run), dt, remaining, turn)
-  // Carry unused horizontal distance across waypoints.
-  let budget = speed * dt
-  let travelled = 0
-  while (budget > 0 && path.length) {
-    const x = pos.x,
-      z = pos.z
-    const dest = path[0],
-      dx = dest.x - pos.x,
-      dz = dest.z - pos.z,
-      d = Math.hypot(dx, dz)
-    if (!d) {
-      path.shift()
-      continue
-    }
-    if (travelled) player.face(Math.atan2(dx, dz))
-    const requested = Math.min(d, budget)
-    const allowed = area.hunt?.battle.playerStep(dest, requested) ?? requested
-    if (d <= allowed) {
-      pos.set(dest.x, 0, dest.z)
-      path.shift()
-    } else {
-      pos.x += (dx * allowed) / d
-      pos.z += (dz * allowed) / d
-    }
-    travelled += allowed
-    budget -= allowed
-    if (touchesGate(area.gate, x, z, pos.x, pos.z)) {
-      enterMap(area.gate.destination)
-      return null
-    }
-    if (allowed < requested) {
-      // A moving mushroom crossed the planned route. Stop at contact before
-      // finding a new way around it, or stay here to strike the target.
-      const end = path.at(-1)
-      if (area.hunt.battle.target && Math.hypot(end.x - pos.x, end.z - pos.z) < 1.5) fighter.stop()
-      else walk(end.x, end.z)
-      break
-    }
-  }
-  if (!path.length) speed = 0
-  pos.y = area.height(pos.x, pos.z)
   return travelled
 }
 const ghost = paint.clone()
@@ -313,7 +244,7 @@ function follow() {
   camera.position.set(x, 0.89, z).addScaledVector(dir, 72)
   camera.lookAt(x, 0.89, z)
   const fight = area.hunt?.battle
-  const engaged = fight?.monsters.filter((m) => m === fight.target || m.state === 'aggro')
+  const engaged = fight?.monsters.filter((m) => m.state === 'aggro')
   for (const { obj, x, z, rad, height, base = 0 } of area.props) {
     function blocks(actor, y) {
       const dx = x - actor.x,
@@ -357,7 +288,7 @@ function villageAnimation(villageRoot, { time, motors, smoke }) {
 }
 const track = minimap(document.getElementById('minimap'))
 function updateHud() {
-  track(area, pos, player.root.rotation.y, path)
+  track(area, pos, player.root.rotation.y)
   area.hunt?.updateHud(camera)
 }
 let run = 0,
@@ -366,25 +297,27 @@ let run = 0,
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
-  let travelled = 0
+  let travelled = 0,
+    dir = null
   if (!dialog.open && !equipment.open && !resetDialog.open) {
     run = T.MathUtils.clamp(run + dt * (isRunning() ? 5 : -5), 0, 1)
-    area.hunt?.battle.update(dt, fighter)
-    travelled = travel(dt)
+    dir = input.read()
+    travelled = travel(dt, dir)
     if (travelled === null) return
+    area.battle.update(dt)
+    const yaw = area.battle.aim ?? (travelled > 0 ? dir.yaw : null)
+    if (yaw != null) player.face(yaw)
     t += dt
   }
-  render(travelled)
+  render(travelled, dir)
   requestAnimationFrame(frame)
 }
-function render(travelled) {
+function render(travelled, dir) {
   area.animate?.(t)
   area.hunt?.animate(t)
   area.portal.update(t)
-  player.animate(t, path.length > 0, travelled, run, area.hunt?.battle, area.height)
+  player.animate(t, !!dir, travelled, run, area.battle, area.height, dir?.yaw)
   updateShadow()
-  goal.visible = path.length > 0 && !area.hunt?.battle.target
-  pointer.position.y = 0.48 + 0.12 * sin(t * 6)
   follow()
   renderer.render(scene, camera)
   updateHud()
@@ -402,8 +335,7 @@ if (import.meta.env.DEV)
     get area() {
       return area
     },
-    go,
-    get path() {
-      return path
+    get player() {
+      return player
     },
   }

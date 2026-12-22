@@ -13,7 +13,6 @@ import {
   scale,
   step,
   turnToward,
-  pace,
 } from './footing.js'
 import { villageHeight, crossings, deckHeight } from '../map/layout.js'
 import { hillHeight } from '../map/hill-layout.js'
@@ -155,16 +154,11 @@ test('side slopes narrow the stance without raising step frequency in either dir
   }
 })
 
-test('starting, braking and turning never skip the destination or reverse direction at the angle seam', () => {
+test('turning takes the shortest arc across the angle seam', () => {
   const dt = 1 / 60
-  const start = pace(0, 4, dt, Infinity, 0)
-  assert.ok(start > 0 && start < 4)
-  near(pace(4, 4, dt, Infinity, 0), 4)
-  assert.ok(pace(4, 4, dt, 0.02, 0) < 2)
-  assert.equal(pace(4, 4, dt, Infinity, Math.PI), 0)
-  near(turnToward(Math.PI - 0.03, 0.03 - Math.PI, dt, false), Math.PI + 0.03)
+  near(turnToward(Math.PI - 0.03, 0.03 - Math.PI, dt), Math.PI + 0.03)
   let yaw = 0
-  for (let i = 0; i < 9; i++) yaw = turnToward(yaw, Math.PI, dt, true)
+  for (let i = 0; i < 12; i++) yaw = turnToward(yaw, Math.PI, dt)
   near(yaw, Math.PI)
 })
 
@@ -186,6 +180,19 @@ test('stride length stays the same on flat ground, climbs, descents and reversal
     for (const yaw of [0, Math.PI, 0, Math.PI / 4, Math.PI / 2]) {
       const profile = strideProfile(run, yaw, { x: 0, z: 0 }, (x, z) => z * 0.52)
       near(profile.length, flat)
+    }
+  }
+})
+
+test('backpedal and sidestep reverse the planted foot travel while facing the same target', () => {
+  const pos = { x: 0, y: 0, z: 0 }
+  for (const run of [0, 1]) {
+    const profile = strideProfile(run, 0, pos)
+    const foot = (phase, turn) => footing(phase, run, 1, 1, 0, pos, null, 1, { ...profile, turn })
+    for (const turn of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) {
+      const a = foot(0, turn)
+      const b = foot(0.17, turn)
+      assert.ok((b.z - a.z) * Math.cos(turn) + (b.x - a.x) * Math.sin(turn) < 0)
     }
   }
 })

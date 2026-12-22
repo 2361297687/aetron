@@ -104,9 +104,13 @@ export function footing(
   profile = strideProfile(run, yaw, pos, height),
 ) {
   const gait = step(u, run, profile)
+  const lateral = sin(profile.turn ?? 0)
+  const along = cos(profile.turn ?? 0)
   const x =
-    s * mix(9.45 + 0.8 * guard, 6.95 - 1.5 * run - (1.1 - 0.7 * run) * profile.cross, amount)
-  let z = mix(s * (2.65 + 3.4 * guard), gait.z, amount)
+    s * mix(9.45 + 0.8 * guard, 6.95 - 1.5 * run - (1.1 - 0.7 * run) * profile.cross, amount) +
+    amount * lateral * gait.z * 0.28
+  // Short side and back steps keep the knees apart while the torso aims.
+  let z = mix(s * (2.65 + 3.4 * guard), gait.z * along * (along < 0 ? 0.55 : 1), amount)
   const right = cos(yaw),
     forward = sin(yaw)
   function sample(dx, dz) {
@@ -140,18 +144,8 @@ export function legAngles(dx, down, dz) {
 }
 
 // Turn along the shortest arc, including when crossing the ±PI seam.
-export function turnToward(yaw, target, dt, attacking) {
+export function turnToward(yaw, target, dt) {
   const delta = target - yaw
-  const limit = dt * (attacking ? 26 : 17)
+  const limit = dt * 17
   return yaw + min(limit, max(-limit, atan2(sin(delta), cos(delta))))
-}
-
-// Accelerate out of idle and brake into the final waypoint. Intermediate
-// corners never trigger a full stop, and the route still clamps the last step.
-export function pace(speed, top, dt, remaining, turn) {
-  const acceleration = top / 0.14
-  const braking = Math.sqrt(2 * acceleration * remaining)
-  // A reversal must shed the old momentum before moving the other way.
-  const steering = max(0, cos(turn))
-  return min(top * steering, speed + acceleration * dt, braking)
 }

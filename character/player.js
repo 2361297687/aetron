@@ -217,13 +217,14 @@ function hero(scene, template) {
       phase = start
       guard = 0
     },
-    animate(t, moving, distance, run = 0, fight, terrain) {
+    animate(t, moving, distance, run = 0, fight, terrain, travelYaw) {
       const dt = t - lastTime
       lastTime = t
-      root.rotation.y = turnToward(root.rotation.y, facing, dt, fight?.windup > 0)
+      root.rotation.y = fight?.aim ?? turnToward(root.rotation.y, facing, dt)
       weight = MathUtils.clamp(weight + dt * (moving && distance > 0 ? 6.5 : -6), 0, 1)
       guard = MathUtils.clamp(guard + dt * (fight?.combat ? 8 : -3.6), 0, 1)
       const profile = strideProfile(run, root.rotation.y, root.position, terrain)
+      profile.turn = travelYaw == null ? 0 : travelYaw - root.rotation.y
       phase = weight === 0 ? start : (phase + distance / (scale * profile.length)) % 1
       pose(t, ease(weight), phase, run, fight, terrain, ease(guard), profile)
     },

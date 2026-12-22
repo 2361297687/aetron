@@ -20,19 +20,8 @@ function setup() {
   const [m, other] = fight.monsters
   // Keep the starting range fixed for the combat tests. Patrols run separately below.
   m.wait = other.wait = Infinity
-  let walking = false
-  const player = {
-    walk() {
-      walking = true
-    },
-    face() {},
-    stop() {
-      walking = false
-    },
-  }
   function tick(n) {
-    for (let i = 0; i < n; i++) fight.update(0.05, player)
-    return walking
+    for (let i = 0; i < n; i++) fight.update(0.05)
   }
   return { hero, m, other, fight, tick, route }
 }
@@ -43,31 +32,53 @@ test('all monster homes lie on reachable hillside terrain', () => {
     assert.ok(Number.isFinite(hillHeight(m.x, m.z)))
   }
 })
-test('approach and wind-up do not provoke neutral monsters until a punch lands', () => {
+const east = Math.PI / 2
+test('a swing never moves the hero and only hits once, in front and in range at impact', () => {
   const { hero, m, other, fight, tick } = setup()
-  tick(60)
-  assert.equal(fight.hit, 0)
   hero.x = -4
-  fight.select(m)
-  assert.equal(tick(15), true)
+  fight.attack(east)
+  tick(15)
+  assert.equal(hero.x, -4)
   assert.equal(m.state, 'idle')
   hero.x = 0
-  tick(2)
-  fight.cancel()
-  tick(30)
+  fight.attack(-east)
+  tick(20)
   assert.equal(m.hp, 100)
-  fight.select(m)
-  assert.equal(tick(6), false)
+  fight.attack(east)
+  tick(2)
+  assert.equal(m.state, 'idle')
+  hero.x = -1
+  tick(15)
+  assert.equal(m.hp, 100)
+  hero.x = 0
+  fight.attack(east)
+  tick(40)
   assert.equal(m.hp, 75)
   assert.equal(m.state, 'aggro')
   assert.equal(other.state, 'idle')
-  assert.equal(fight.hit, 0)
+})
+
+test('each queued click keeps its own direction through recovery', () => {
+  const { fight, m, other, tick } = setup()
+  other.z = 1.4
+  fight.attack(east)
+  fight.attack(0)
+  tick(8)
+  assert.equal(fight.aim, east)
+  assert.equal(m.hp, 75)
+  assert.equal(other.hp, 100)
+  tick(10)
+  assert.equal(fight.aim, 0)
+  assert.equal(other.hp, 75)
+  tick(30)
+  assert.equal(fight.aim, null)
+  assert.equal(m.hp, 75)
+  assert.equal(other.hp, 75)
 })
 test('a provoked mushroom follows a retreating hero, hits only in range, and returns home after escape', () => {
   const { hero, m, fight, tick } = setup()
-  fight.select(m)
+  fight.attack(east)
   tick(6)
-  fight.cancel()
   hero.x = -6
   tick(20)
   assert.ok(m.x < 0)
@@ -87,34 +98,31 @@ test('a provoked mushroom follows a retreating hero, hits only in range, and ret
 })
 test('neither side can hit through a blocked slope', () => {
   const { route, m, fight, tick } = setup()
-  fight.select(m)
+  fight.attack(east)
   route.clear = () => false
   tick(30)
   assert.equal(m.hp, 100)
   route.clear = () => true
+  fight.attack(east)
   tick(6)
-  fight.cancel()
   route.clear = () => false
   tick(23)
   assert.equal(fight.hit, 0)
 })
-test('continuous attack ends at defeat and the monster respawns neutral', () => {
+test('four rapid clicks defeat a mushroom and the monster respawns neutral', () => {
   const { m, fight, tick } = setup()
-  fight.select(m)
+  for (let i = 0; i < 4; i++) fight.attack(east)
   tick(60)
-  assert.equal(fight.target, null)
+  assert.equal(fight.aim, null)
   assert.equal(m.state, 'dead')
-  fight.select(m)
-  assert.equal(fight.target, null)
   tick(210)
   assert.equal(m.state, 'idle')
   assert.equal(m.hp, 100)
 })
 test('repeated counterattacks animate but never interrupt play or send the hero home', () => {
   const { m, hero, fight, tick } = setup()
-  fight.select(m)
+  fight.attack(east)
   tick(5)
-  fight.cancel()
   let hits = 0
   for (let i = 0; i < 640; i++) {
     const before = fight.hit
@@ -124,7 +132,7 @@ test('repeated counterattacks animate but never interrupt play or send the hero 
   }
   assert.ok(hits > 20)
   assert.equal(m.state, 'aggro')
-  fight.select(m)
+  fight.attack(east)
   tick(7)
   assert.equal(m.hp, 50)
 })
@@ -148,32 +156,18 @@ test('both bodies stop at contact even during a long step and can separate or sl
   )
 })
 
-test('a click beyond a live monster routes around it, but attacking approaches contact', () => {
+test('moving into a live mushroom stops at contact', () => {
   const { hero, m, fight } = setup()
   hero.x = -3
-  const path = fight.pathTo(5, 0)
-  assert.ok(path.length > 1)
-  assert.deepEqual(path.at(-1), { x: 5, z: 0 })
-  for (const step of path) {
-    const gap = Math.hypot(hero.x - step.x, hero.z - step.z)
-    assert.equal(fight.playerStep(step, gap), gap)
-    Object.assign(hero, step)
-  }
-  fight.select(m)
-  assert.deepEqual(fight.pathTo(m.x, m.z), [{ x: 1.5, z: 0 }])
-  assert.ok(Math.abs(fight.playerStep(m, 6) - (5 - m.x - contact)) < 1e-8)
+  assert.ok(Math.abs(fight.playerStep(m, 6) - (m.x - hero.x - contact)) < 1e-8)
 })
-
 test('a corpse is passable immediately, vanishes at five seconds and respawns at ten', () => {
   const { fight, m, tick } = setup()
-  fight.select(m)
+  for (let i = 0; i < 4; i++) fight.attack(east)
   for (let i = 0; i < 60 && m.hp; i++) tick(1)
   assert.equal(m.state, 'dead')
   assert.equal(m.deadAge, 0)
   assert.equal(hasCorpse(m), true)
-  fight.select(m)
-  assert.equal(fight.target, null)
-  assert.deepEqual(fight.pathTo(4, 0), [{ x: 4, z: 0 }])
   assert.equal(fight.playerStep({ x: 4, z: 0 }, 4), 4)
   tick(99)
   assert.equal(hasCorpse(m), true)
@@ -191,7 +185,7 @@ test('a corpse is passable immediately, vanishes at five seconds and respawns at
 
 test('defeated monsters are passable and wait until their spawn point is unoccupied', () => {
   const { hero, m, fight, tick } = setup()
-  fight.select(m)
+  for (let i = 0; i < 4; i++) fight.attack(east)
   tick(50)
   assert.equal(m.hp, 0)
   assert.equal(fight.playerStep({ x: 4, z: 0 }, 4), 4)
@@ -225,13 +219,8 @@ test('the player can leave contact in any direction around a stationary or movin
       const a = (i * Math.PI) / 72
       hero.x = home.x + contact * Math.sin(a)
       hero.z = home.z + contact * Math.cos(a)
-      const path = fight.pathTo(-5 * Math.sin(a), -5 * Math.cos(a))
-      assert.ok(path.length > 0)
-      for (const step of path) {
-        const gap = Math.hypot(step.x - hero.x, step.z - hero.z)
-        assert.ok(fight.playerStep(step, gap) >= gap - 1e-8)
-        Object.assign(hero, step)
-      }
+      const away = { x: hero.x + Math.sin(a), z: hero.z + Math.cos(a) }
+      assert.ok(fight.playerStep(away, 1) > 0.9999)
     }
   }
 })
@@ -264,10 +253,9 @@ test('neutral mushrooms wander independently within their homes and avoid the he
 test('hit stun blocks both a ready counterattack and pursuit, then releases the mushroom', () => {
   for (const retreat of [true, false]) {
     const { hero, m, fight, tick } = setup()
-    fight.select(m)
+    fight.attack(east)
     tick(3)
     assert.equal(m.stun, weapons.fist.stun)
-    fight.cancel()
     m.cooldown = 0
     if (retreat) hero.x = -3
     tick(5)
@@ -280,20 +268,22 @@ test('hit stun blocks both a ready counterattack and pursuit, then releases the 
   }
 })
 
-test('switching weapons cancels wind-up, preserves recovery and keeps the target', () => {
+test('switching weapons cancels queued attacks and wind-up but preserves recovery', () => {
   const { m, fight, tick } = setup()
-  fight.select(m)
+  fight.attack(east)
+  fight.attack(east)
   tick(2)
   fight.equip('knife')
-  tick(3)
+  tick(20)
   assert.equal(m.hp, 100)
-  tick(2)
+  fight.attack(east)
+  tick(5)
   assert.equal(m.hp, 65)
   assert.ok(m.stun > 0)
   const cooldown = fight.cooldown
   fight.equip('fist')
   assert.equal(fight.cooldown, cooldown)
-  assert.equal(fight.target, m)
+  fight.attack(east)
   tick(8)
   assert.equal(m.hp, 65)
   tick(5)
@@ -304,11 +294,12 @@ test('switching weapons cancels wind-up, preserves recovery and keeps the target
 test('knife can reach farther, deals actual remaining health on defeat and stays equipped', () => {
   const { hero, m, fight, tick } = setup()
   hero.x = -0.3
-  fight.select(m)
-  assert.equal(tick(1), true)
+  fight.attack(east)
+  tick(15)
+  assert.equal(m.hp, 100)
   fight.equip('knife')
-  assert.equal(tick(1), false)
-  tick(35)
+  for (let i = 0; i < 3; i++) fight.attack(east)
+  tick(44)
   assert.equal(m.hp, 0)
   assert.equal(m.lastDamage, 30)
   fight.reset()
@@ -329,45 +320,45 @@ test('knife winds up to one side, crosses at impact, and lowers to guard', () =>
   assert.equal(slashPose(null).trail, false)
 })
 
-test('unarmed guard covers approach, alternating strikes and recovery before returning to idle', () => {
-  const { fight, hero, m, tick } = setup()
+test('combat begins on input even on a miss and lasts five seconds from the last click', () => {
+  const { fight, m, tick } = setup()
   assert.equal(fight.combat, false)
-  hero.x = -3
-  fight.select(m)
-  tick(4)
+  fight.attack(-east)
   assert.equal(fight.combat, true)
+  tick(95)
+  fight.attack(-east)
+  tick(99)
+  assert.equal(fight.combat, true)
+  tick(1)
+  assert.equal(fight.combat, false)
   assert.equal(m.hp, 100)
-  hero.x = 0
+})
+test('consecutive punches alternate hands and reset clears pending actions', () => {
+  const { fight, tick, m } = setup()
+  for (let i = 0; i < 4; i++) fight.attack(east)
   const hands = []
-  for (let i = 0; i < 60 && m.hp; i++) {
+  for (let i = 0; i < 60; i++) {
     const hp = m.hp
     tick(1)
     if (hp !== m.hp) hands.push(fight.hand)
-    assert.equal(fight.combat, true)
   }
   assert.deepEqual(hands, [-1, 1, -1, 1])
-  tick(28)
-  assert.equal(fight.combat, true)
-  tick(25)
+  fight.attack(east)
+  fight.attack(east)
+  fight.reset()
+  tick(20)
+  assert.equal(m.hp, 100)
+  assert.equal(fight.aim, null)
   assert.equal(fight.combat, false)
 })
 
-test('swapping to the knife or leaving the area drops guard, being hit unarmed raises it', () => {
-  const { fight, m, tick } = setup()
-  fight.select(m)
-  tick(2)
-  fight.equip('knife')
-  tick(8)
-  assert.equal(fight.combat, false)
-  fight.cancel()
-  fight.equip('fist')
-  tick(1)
-  assert.equal(fight.combat, false)
-  tick(10)
-  assert.ok(fight.hit > 0)
-  assert.equal(fight.combat, true)
-  fight.reset()
-  assert.equal(fight.combat, false)
-  tick(1)
-  assert.equal(fight.combat, false)
+test('tap assist prefers the closest reachable live monster, drag aim can override it', () => {
+  const { fight, m, other, route } = setup()
+  other.z = 1.32
+  assert.equal(fight.inReach(), other)
+  assert.equal(fight.inReach(east), m)
+  route.clear = (hero, target) => target !== other
+  assert.equal(fight.inReach(), m)
+  m.hp = 0
+  assert.equal(fight.inReach(), null)
 })

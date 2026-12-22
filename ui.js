@@ -1,24 +1,20 @@
-import { toWorld } from './map/extent.js'
 import { drawTerrain } from './map/minimap.js'
 
-export function showArea({ name, subtitle, ground }) {
+export function showArea({ name, subtitle }) {
   document.title = name + ' · ' + subtitle
   document.querySelector('header h1').textContent = name
   document.querySelector('header small').textContent = subtitle
   document.querySelector('#mapDialog h2').textContent = name + '地图'
-  document.querySelector('#mapDialog p').textContent = ground
-    ? '点击地图自动寻路 · 光圈可返回射手村'
-    : '点击地图自动寻路 · 点房屋前往门口'
   const atlas = document.getElementById('atlas')
   atlas.title = atlas.ariaLabel = '打开' + name + '地图'
-  document.getElementById('world').ariaLabel = name + '，点击地面移动'
+  document.getElementById('world').ariaLabel = name + '，WASD 或摇杆移动，左键或攻击键攻击'
 }
-export function controls(current, player, go) {
+export function controls(current, player) {
   const $ = (id) => document.getElementById(id),
     map = $('map'),
     dialog = $('mapDialog'),
     ctx = map.getContext('2d')
-  let unit, ox, oz, lots, gateLabelWidth, labelSide
+  let unit, ox, oz
   const k = Math.SQRT1_2
   function project({ x, z }) {
     return [ox + (x - z) * k * unit, oz + (x + z) * k * unit]
@@ -29,7 +25,7 @@ export function controls(current, player, go) {
     unit = Math.min((map.width - 72) / (east - west), (map.height - 72) / (south - north))
     ox = map.width / 2 - (unit * (west + east)) / 2
     oz = map.height / 2 - (unit * (north + south)) / 2
-    lots = houses.filter(({ x, z }) => bounds.contains(x, z))
+    const lots = houses.filter(({ x, z }) => bounds.contains(x, z))
     const c = ctx
     const circle = (x, z, r, col) => {
       c.beginPath()
@@ -68,8 +64,7 @@ export function controls(current, player, go) {
     circle(gx, gz, 9, '#edffff')
     c.strokeStyle = '#235386'
     c.fillStyle = '#ffffff'
-    gateLabelWidth = c.measureText(gate.destination).width
-    labelSide = gx > map.width / 2 ? -1 : 1
+    const labelSide = gx > map.width / 2 ? -1 : 1
     c.textAlign = labelSide < 0 ? 'right' : 'left'
     c.strokeText(gate.destination, gx + labelSide * 35, gz + 10)
     c.fillText(gate.destination, gx + labelSide * 35, gz + 10)
@@ -85,22 +80,6 @@ export function controls(current, player, go) {
   dialog.querySelector('button').onclick = () => dialog.close()
   dialog.onclick = (e) => {
     if (e.target === dialog) dialog.close()
-  }
-  map.onclick = (e) => {
-    const rect = map.getBoundingClientRect()
-    dialog.close()
-    const u = (((e.clientX - rect.left) * map.width) / rect.width - ox) / unit
-    const v = (((e.clientY - rect.top) * map.height) / rect.height - oz) / unit
-    const [x, z] = toWorld(u, v)
-    const { gate } = current()
-    const [gx, gz] = project(gate)
-    const dx = (ox + u * unit - gx) * labelSide,
-      dz = oz + v * unit - gz
-    if (Math.hypot(dx, dz) < 36 || (dx >= 26 && dx < gateLabelWidth + 45 && Math.abs(dz) < 21))
-      return go(gate.x, gate.z)
-    const house = lots.find((h) => Math.hypot(h.x - x, h.z - z) < 2.2)
-    if (house) go(...house.door)
-    else go(x, z)
   }
   const full = $('full')
   if (!document.fullscreenEnabled) full.hidden = true

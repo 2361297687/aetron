@@ -57,7 +57,7 @@ export function hunt(area, hero) {
     label.type = 'button'
     label.innerHTML = '<span>Lv.10</span> 花蘑菇<i></i>'
     label.ariaLabel = '攻击 10 级花蘑菇'
-    label.onclick = () => battle.select(m)
+    label.onclick = () => battle.attack(Math.atan2(m.x - hero.x, m.z - hero.z))
     hud.append(label)
     const impact = number()
     view.body.children[0].userData.enemy = index
@@ -68,14 +68,14 @@ export function hunt(area, hero) {
     const hit = ray
       .intersectObjects(surfaces, false)
       .find((hit) => battle.monsters[hit.object.userData.enemy].hp > 0)
-    if (!hit) return false
-    battle.select(battle.monsters[hit.object.userData.enemy])
-    return true
+    return hit ? battle.monsters[hit.object.userData.enemy] : null
   }
   function animate(t) {
+    const target = battle.aim === null ? null : battle.inReach(battle.aim)
     for (const view of views) {
       const { m, body } = view
-      view.animate(t, battle.target === m, area.height)
+      view.animate(t, target === m, area.height)
+      view.label.classList.toggle('locked', m === target)
       const dx = m.x - hero.x,
         dz = m.z - hero.z
       const inFront = dx + dz > 0 && Math.hypot(dx, dz) < 3
@@ -106,7 +106,6 @@ export function hunt(area, hero) {
         label.style.top = (1 - hy) * 50 + 1 + '%'
       }
       label.classList.toggle('hostile', m.state === 'aggro')
-      label.classList.toggle('locked', m === battle.target)
       label.style.setProperty('--hp', (m.hp / maxHealth) * 100 + '%')
       impact.hidden = !m.hit
       if (!impact.hidden) {

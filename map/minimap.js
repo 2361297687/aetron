@@ -133,38 +133,19 @@ export function minimap(canvas) {
   const rim = c.createRadialGradient(center, center, center * 0.78, center, center, center)
   rim.addColorStop(0, '#43240500')
   rim.addColorStop(1, '#43240567')
-  let previous, x, z, yaw, route
-  return function track(area, player, heading, path) {
-    if (previous === area && x === player.x && z === player.z && yaw === heading && route === path)
-      return
+  let previous, x, z, yaw
+  return function track(area, player, heading) {
+    if (previous === area && x === player.x && z === player.z && yaw === heading) return
     previous = area
     x = player.x
     z = player.z
     yaw = heading
-    route = path
     c.save()
     c.translate(center, center)
     c.rotate(Math.PI / 4)
     c.scale(scale, scale)
     c.translate(-x, -z)
     drawTerrain(c, area)
-    if (path.length) {
-      c.beginPath()
-      c.moveTo(x, z)
-      for (const point of path) c.lineTo(point.x, point.z)
-      c.lineCap = 'round'
-      c.lineJoin = 'round'
-      c.strokeStyle = '#60347fcc'
-      c.lineWidth = 0.61
-      c.stroke()
-      c.setLineDash([0.08, 1.01])
-      c.strokeStyle = '#fff9fc'
-      c.lineWidth = 0.39
-      c.stroke()
-      const end = path.at(-1)
-      circle(c, end.x, end.z, 0.88, '#893980')
-      circle(c, end.x, end.z, 0.62, '#fff3a0')
-    }
     c.restore()
     c.fillStyle = rim
     c.fillRect(0, 0, canvas.width, canvas.height)
