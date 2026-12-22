@@ -252,7 +252,7 @@
         height: auto;
         display: block;
         border-radius: 12px;
-        cursor: crosshair;
+        cursor: default;
       }
       dialog p {
         margin: 12px 0 4px;
@@ -675,12 +675,85 @@
         #gearTitle {height:38px}
         .itemInfo {min-height:60px;padding:6px 10px}
       }
+      #stick, #attack, #tip .touch {display:none}
+      #tip kbd {font:bold 14px sans-serif;color:#ffdb88}
+      @media (any-pointer: coarse) {
+        #game {
+          --pad:clamp(106px,30vmin,144px);
+          --margin:max(19px,env(safe-area-inset-bottom));
+          --side:max(18px,env(safe-area-inset-right));
+        }
+        #stick,#attack {
+          position:fixed;
+          display:grid;
+          place-items:center;
+          border-radius:50%;
+          touch-action:none;
+          -webkit-touch-callout:none;
+          bottom:var(--margin);
+        }
+        #stick {
+          left:max(18px,env(safe-area-inset-left));
+          width:var(--pad);
+          height:var(--pad);
+          background:radial-gradient(#28160896,#48271477 61%,#301907bb 63%);
+          border:2px solid #ffe7a8de;
+          box-shadow:0 0 0 2px #4b2a19aa,inset 0 0 8px #24110799;
+        }
+        #stick svg {width:100%;fill:#fff1bbd9}
+        #stick i {
+          position:absolute;
+          width:45%;height:45%;
+          border-radius:50%;
+          border:2px solid #4f2d19;
+          background:radial-gradient(circle at 40% 22%,#ffedab,#e7a547 58%,#905226 70%);
+          box-shadow:inset 0 0 0 2px #ffdc83,0 3px 7px #29170988;
+          transform:translate(var(--dx,0),var(--dy,0));
+        }
+        #attack {
+          width:calc(var(--pad)*.76);height:calc(var(--pad)*.76);
+          right:var(--side);
+          background:radial-gradient(circle at 50% 34%,#ffb841,#db6224 48%,#912d17 67%,#57280e);
+          padding:7px 0 9px;
+          color:#fff3bb;
+          font-size:14px;font-weight:bold;
+          transform:none;
+          box-shadow:inset 0 0 0 3px #ffcf6a,inset 0 0 0 5px #703517,0 4px 0 #492514,0 6px 12px #36211077;
+        }
+        #attack svg {height:calc(var(--pad)*.36);transform:translate(var(--dx,0),var(--dy,0))}
+        #attack:active {filter:brightness(1.25)}
+        #inventory,#reset,#run {
+          height:44px;
+          padding:6px 12px;
+          gap:4px;
+          font-size:14px;
+          bottom:calc(var(--margin) + var(--pad) + 13px);
+        }
+        #inventory {left:max(18px,env(safe-area-inset-left))}
+        #reset {right:var(--side)}
+        #run {bottom:var(--margin);right:calc(var(--side) + var(--pad)*.76 + 11px)}
+        #tip .desktop {display:none}
+        #tip .touch {display:block}
+        #tip {bottom:calc(var(--margin) + var(--pad) + 76px);font-size:12px;letter-spacing:1px;padding:7px 12px}
+      }
+      @media (any-pointer: coarse) and (max-height:480px) {
+        #tip {bottom:14px}
+        #reset {bottom:calc(var(--margin) + var(--pad)*.76 + 16px)}
+        #inventory {bottom:calc(var(--margin) + var(--pad) + 10px)}
+      }
+      @media (any-pointer: coarse) and (max-height:480px) and (max-width:640px) {
+        #tip {display:none}
+      }
+      @media (any-pointer: coarse) and (max-height:355px) {
+        #atlas {--size:110px}
+        #game {--pad:96px;--margin:12px}
+      }
     </style>
-    <script type="module" crossorigin src="./assets/index-CUkGBfc_.js"></script>
+    <script type="module" crossorigin src="./assets/index-DxmrW9c6.js"></script>
   </head>
   <body>
     <div id="game" inert>
-    <canvas id="world" aria-label="射手村，点击地面移动"></canvas>
+    <canvas id="world" aria-label="射手村，WASD 或摇杆移动"></canvas>
     <div hidden id="hunt"></div>
     <header class="wood">
       <svg id="badge" viewBox="0 0 90 90" stroke="#4b261a" stroke-linejoin="round" stroke-width="3">
@@ -755,18 +828,32 @@
       </svg>
       奔跑
     </button>
+    <div id="stick" role="group" aria-label="移动摇杆">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <path d="M44 14L50 7L56 14Z M44 86L50 93L56 86Z M14 44L7 50L14 56Z M86 44L93 50L86 56Z"/>
+      </svg>
+      <i></i>
+    </div>
+    <button id="attack" aria-label="普通攻击，拖动指定方向">
+      <svg viewBox="0 0 48 48" aria-hidden="true" style="stroke:#582812;stroke-width:2.4">
+        <path d="M6 37L21 22L26 27L11 42Z" fill="#793f27"/>
+        <path d="M15 25L34 6L44 4L42 14L23 33Z" fill="#fff7dc"/>
+        <path d="M20 30L41 7L40 13L23 31Z" fill="#99c9df" stroke="none"/>
+        <path d="M10 22L14 20L29 35L26 39L20 35L14 29Z M5 36L12 43L7 46L2 41Z" fill="#ffda62"/>
+        <circle cx="19" cy="30" r="3.5" fill="#46dad3"/>
+      </svg>
+      攻击
+    </button>
     <div id="tip">
-      <svg viewBox="0 0 24 24">
-        <rect x="5" y="2" width="14" height="20" rx="7" />
-        <path d="M12 3v7H6" fill="currentColor" /></svg
-      ><span>点击地面移动</span>
+      <span class="desktop"><kbd>WASD</kbd> 移动 · 左键攻击</span>
+      <span class="touch">左摇杆移动 · 轻点攻击，拖动瞄准</span>
     </div>
     <dialog id="mapDialog">
       <h2>射手村地图</h2>
       <button title="关闭" aria-label="关闭">
         <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5" /></svg></button
       ><canvas width="1080" height="810" id="map"></canvas>
-      <p>点击地图自动寻路 · 点房屋前往门口</p>
+      <p>紫点为当前位置 · 蓝色光圈为传送口</p>
     </dialog>
     <svg aria-hidden="true" width="0" height="0" style="position:absolute">
       <defs>
