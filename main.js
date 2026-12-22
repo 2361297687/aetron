@@ -259,8 +259,7 @@ function travel(dt) {
   player.face(heading)
   const turn = heading - player.root.rotation.y
   speed = pace(speed, moveSpeed(run), dt, remaining, turn)
-  // Spend a flat-ground distance budget across waypoints. Collision and
-  // planted feet use the actual horizontal distance covered instead.
+  // Carry unused horizontal distance across waypoints.
   let budget = speed * dt
   let travelled = 0
   while (budget > 0 && path.length) {
@@ -275,9 +274,7 @@ function travel(dt) {
       continue
     }
     if (travelled) player.face(Math.atan2(dx, dz))
-    const fraction = Math.min(budget / d, 1)
-    const scale = area.paceScale?.(x, z, dx * fraction, dz * fraction) ?? 1
-    const requested = Math.min(d, budget * scale)
+    const requested = Math.min(d, budget)
     const allowed = area.hunt?.battle.playerStep(dest, requested) ?? requested
     if (d <= allowed) {
       pos.set(dest.x, 0, dest.z)
@@ -287,7 +284,7 @@ function travel(dt) {
       pos.z += (dz * allowed) / d
     }
     travelled += allowed
-    budget = d <= allowed ? budget - allowed / scale : 0
+    budget -= allowed
     if (touchesGate(area.gate, x, z, pos.x, pos.z)) {
       enterMap(area.gate.destination)
       return null
@@ -369,7 +366,6 @@ let run = 0,
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
-  const startY = pos.y
   let travelled = 0
   if (!dialog.open && !equipment.open && !resetDialog.open) {
     run = T.MathUtils.clamp(run + dt * (isRunning() ? 5 : -5), 0, 1)
@@ -378,14 +374,14 @@ function frame(now) {
     if (travelled === null) return
     t += dt
   }
-  render(travelled, pos.y - startY)
+  render(travelled)
   requestAnimationFrame(frame)
 }
-function render(travelled, rise = 0) {
+function render(travelled) {
   area.animate?.(t)
   area.hunt?.animate(t)
   area.portal.update(t)
-  player.animate(t, path.length > 0, travelled, run, area.hunt?.battle, area.height, rise)
+  player.animate(t, path.length > 0, travelled, run, area.hunt?.battle, area.height)
   updateShadow()
   goal.visible = path.length > 0 && !area.hunt?.battle.target
   pointer.position.y = 0.48 + 0.12 * sin(t * 6)

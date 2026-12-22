@@ -1,5 +1,3 @@
-import { signedSlope } from '../map/grade.js'
-
 // The InkFull rig uses centimetre-like sculpt units. The bind pose has a
 // 0.155 rad stance, with the heel 3 units behind the ankle and toes 10 ahead.
 export const scale = 0.0201
@@ -14,22 +12,19 @@ function ease(t) {
   return t * t * (3 - 2 * t)
 }
 
-// Match stride and step timing to the same incline. A fixed sampling
-// interval keeps the adjustment independent of speed and frame rate.
+// Sample the ground for leg placement only.
 export function incline(yaw, pos, height) {
   if (!height) return 0
   const x = sin(yaw) * 0.26,
     z = cos(yaw) * 0.26
-  return signedSlope(height(pos.x + x, pos.z + z) - height(pos.x - x, pos.z - z), 0.52)
+  const rise = (height(pos.x + x, pos.z + z) - height(pos.x - x, pos.z - z)) / 0.52
+  return Math.sign(rise) * ease((Math.abs(rise) - 0.04) / 0.46)
 }
 
-// Across a slope, narrow the stance and lift the rear heel sooner.
-// Sideways tilt must not speed up a climb by shortening the stride.
-export function strideProfile(run, yaw, pos, height, slope = incline(yaw, pos, height)) {
+export function strideProfile(run, yaw, pos, height) {
+  const slope = incline(yaw, pos, height)
   const cross = Math.abs(incline(yaw + PI / 2, pos, height))
-  // Keep stride shortening below the uphill speed reduction. A longer
-  // swing and earlier heel lift provide the remaining clearance.
-  const length = mix(walkStride, runStride, run) * (1 - 0.06 * Math.abs(slope))
+  const length = mix(walkStride, runStride, run)
   return { slope, cross, length }
 }
 

@@ -179,3 +179,13 @@ test('running alternates contacts about nine frames apart at 30 fps with a fligh
   assert.ok(flight.up > 0 && step(0.875, 1).up > 0)
   assert.ok(strideHeight(0.75 * Math.PI, 1, 0) > strideHeight(0.25 * Math.PI, 1, 0) + 4)
 })
+
+test('stride length stays the same on flat ground, climbs, descents and reversals', () => {
+  for (const run of [0, 0.5, 1]) {
+    const flat = strideProfile(run, 0).length
+    for (const yaw of [0, Math.PI, 0, Math.PI / 4, Math.PI / 2]) {
+      const profile = strideProfile(run, yaw, { x: 0, z: 0 }, (x, z) => z * 0.52)
+      near(profile.length, flat)
+    }
+  }
+})

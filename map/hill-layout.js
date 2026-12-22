@@ -1,6 +1,5 @@
 // Ridge coordinates run across the camera (u) and downhill towards it (v).
 import { extent } from './extent.js'
-import { signedSlope } from './grade.js'
 export { toWorld } from './extent.js'
 const { sin, cos, abs, hypot, min, max, SQRT1_2: k } = Math
 export const hillBounds = extent(37.5, -35, 29)
@@ -38,14 +37,6 @@ export function elevation(u, v) {
   return y
 }
 export const hillHeight = (x, z) => elevation((x - z) * k, (x + z) * k)
-
-// Only sample the current path segment. Looking behind or beyond the
-// waypoint can pick up the opposite slope at a crest or a turn.
-export function hillPace(x, z, dx, dz) {
-  const rise = hillHeight(x + dx, z + dz) - hillHeight(x, z)
-  const slope = signedSlope(rise, hypot(dx, dz))
-  return 1 - (slope > 0 ? 0.12 : 0.08) * slope
-}
 
 // Scenery keeps its original distribution. Leave the newly accessible
 // shoulders of the passes free of extra trees and undergrowth.

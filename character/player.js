@@ -1,4 +1,3 @@
-import { signedSlope } from '../map/grade.js'
 import { shortKnife, bladeTrail } from './knife.js'
 import { slashPose } from './weapons.js'
 import { expression } from './expression.js'
@@ -218,21 +217,13 @@ function hero(scene, template) {
       phase = start
       guard = 0
     },
-    animate(t, moving, distance, run = 0, fight, terrain, rise) {
+    animate(t, moving, distance, run = 0, fight, terrain) {
       const dt = t - lastTime
       lastTime = t
       root.rotation.y = turnToward(root.rotation.y, facing, dt, fight?.windup > 0)
       weight = MathUtils.clamp(weight + dt * (moving && distance > 0 ? 6.5 : -6), 0, 1)
       guard = MathUtils.clamp(guard + dt * (fight?.combat ? 8 : -3.6), 0, 1)
-      // Use the step actually taken, even while the model is finishing a turn.
-      const slope = distance > 0 && rise !== undefined ? signedSlope(rise, distance) : undefined
-      const profile = strideProfile(
-        run,
-        distance > 0 ? facing : root.rotation.y,
-        root.position,
-        terrain,
-        slope,
-      )
+      const profile = strideProfile(run, root.rotation.y, root.position, terrain)
       phase = weight === 0 ? start : (phase + distance / (scale * profile.length)) % 1
       pose(t, ease(weight), phase, run, fight, terrain, ease(guard), profile)
     },
