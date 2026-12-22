@@ -10,6 +10,7 @@ import {
   legSegment,
   walkStride,
   runStride,
+  scale,
   step,
   turnToward,
   pace,
@@ -23,11 +24,11 @@ test('the supporting foot cancels forward travel at every walk/run blend', () =>
   for (const run of [0, 0.25, 0.5, 0.75, 1]) {
     const stride = walkStride + (runStride - walkStride) * run
     const initial = step(0, run)
-    for (let frame = 0; frame <= 30; frame++) {
+    for (let frame = 0; frame < 100; frame++) {
       const phase = frame / 100
       const contact = step(phase, run)
-      near(contact.z + phase * stride, initial.z)
-      near(contact.up, 0)
+      if (phase <= 0.25) near(contact.up, 0)
+      if (contact.up === 0) near(contact.z + phase * stride, initial.z)
     }
     near(step(1, run).z, initial.z)
     near(step(1, run).pitch, initial.pitch)
@@ -139,15 +140,17 @@ test('descending a ramp keeps knees flexed and prevents the rear foot folding ag
   }
 })
 
-test('side slopes shorten strides equally across both sides of the hill', () => {
+test('side slopes narrow the stance without raising step frequency in either direction', () => {
   const pos = { x: 0, y: 0, z: 0 }
   const height = (x, z) => 0.52 * x
   for (const run of [0, 1]) {
     const left = strideProfile(run, 0, pos, height)
     const right = strideProfile(run, Math.PI, pos, height)
     near(left.length, right.length)
-    assert.ok(left.length < strideProfile(run, 0).length)
-    // Phase advances by actual travel divided by the shortened stride.
+    near(left.length, strideProfile(run, 0).length)
+    const flat = footing(0, run, 1, 1, 0, pos, null)
+    const tilted = footing(0, run, 1, 1, 0, pos, height)
+    assert.ok(tilted.x < flat.x)
     near(step(0, run, left).z - step(0.2, run, left).z, 0.2 * left.length)
   }
 })
@@ -158,9 +161,21 @@ test('starting, braking and turning never skip the destination or reverse direct
   assert.ok(start > 0 && start < 4)
   near(pace(4, 4, dt, Infinity, 0), 4)
   assert.ok(pace(4, 4, dt, 0.02, 0) < 2)
-  assert.ok(pace(4, 4, dt, Infinity, Math.PI) < 1)
+  assert.equal(pace(4, 4, dt, Infinity, Math.PI), 0)
   near(turnToward(Math.PI - 0.03, 0.03 - Math.PI, dt, false), Math.PI + 0.03)
   let yaw = 0
   for (let i = 0; i < 9; i++) yaw = turnToward(yaw, Math.PI, dt, true)
   near(yaw, Math.PI)
+})
+
+test('running alternates contacts about nine frames apart at 30 fps with a flight phase', () => {
+  const frames = (runStride * scale * 30) / (2 * 4.1496)
+  assert.ok(Math.abs(frames - 9) < 0.25)
+  const landing = step(0, 1)
+  const push = step(0.25, 1)
+  const flight = step(0.375, 1)
+  assert.ok(landing.z > 0 && landing.pitch < 0)
+  assert.ok(push.up === 0 && push.z < 0 && push.pitch > 0)
+  assert.ok(flight.up > 0 && step(0.875, 1).up > 0)
+  assert.ok(strideHeight(0.75 * Math.PI, 1, 0) > strideHeight(0.25 * Math.PI, 1, 0) + 4)
 })

@@ -1,9 +1,12 @@
+import { signedSlope } from '../map/grade.js'
+
 // The InkFull rig uses centimetre-like sculpt units. The bind pose has a
 // 0.155 rad stance, with the heel 3 units behind the ankle and toes 10 ahead.
 export const scale = 0.0201
 export const legSegment = 13.55
+// Alternating footfalls about nine frames apart at 30 fps on level ground.
 export const walkStride = 62,
-  runStride = 104
+  runStride = 122
 const { min, max, sin, cos, hypot, atan2, acos, PI } = Math
 const mix = (a, b, t) => a + (b - a) * t
 function ease(t) {
@@ -17,25 +20,22 @@ export function incline(yaw, pos, height) {
   if (!height) return 0
   const x = sin(yaw) * 0.26,
     z = cos(yaw) * 0.26
-  const rise = (height(pos.x + x, pos.z + z) - height(pos.x - x, pos.z - z)) / 0.52
-  return Math.sign(rise) * ease((Math.abs(rise) - 0.04) / 0.46)
+  return signedSlope(height(pos.x + x, pos.z + z) - height(pos.x - x, pos.z - z), 0.52)
 }
 
-// Take shorter steps across a steep hillside to keep the lower foot
-// in reach without forcing the higher ankle to fold under the body.
-export function strideProfile(run, yaw, pos, height) {
-  const slope = incline(yaw, pos, height)
+// Across a slope, narrow the stance and lift the rear heel sooner.
+// Sideways tilt must not speed up a climb by shortening the stride.
+export function strideProfile(run, yaw, pos, height, slope = incline(yaw, pos, height)) {
   const cross = Math.abs(incline(yaw + PI / 2, pos, height))
-  const length =
-    mix(walkStride, runStride, run) *
-    (1 - 0.15 * max(0, slope) - 0.09 * max(0, -slope)) *
-    (1 - 0.16 * cross)
+  // Keep stride shortening below the uphill speed reduction. A longer
+  // swing and earlier heel lift provide the remaining clearance.
+  const length = mix(walkStride, runStride, run) * (1 - 0.06 * Math.abs(slope))
   return { slope, cross, length }
 }
 
 export function strideHeight(w, run, slope) {
   const walk = 27.62 + 2.86 * sin(w + 0.16) ** 2
-  const sprint = 25.6 + 4.38 * sin(w - 0.87) ** 2
+  const sprint = 25.4 + 4.8 * sin(w - 0.74) ** 2
   const descent = 25.56 + 2.88 * sin(w + 0.23 - 0.98 * run) ** 2
   return mix(mix(walk, sprint, run), descent, max(0, -slope)) + 1.48 * run * max(0, slope)
 }
@@ -44,15 +44,31 @@ export function strideHeight(w, run, slope) {
 export function step(u, run, { slope, cross, length } = strideProfile(run, 0)) {
   const uphill = max(0, slope),
     downhill = max(0, -slope)
-  const stance = mix(0.54, 0.3, run) - 0.066 * run * (1 - run) - 0.032 * Math.abs(slope)
+  // Brief double support at a walk, a flight phase between running contacts.
+  const stance =
+    mix(0.54, 0.25, run) -
+    0.15 * run * (1 - run) -
+    0.032 * Math.abs(slope) -
+    0.03 * uphill * run -
+    0.025 * cross * (1 - Math.abs(slope))
   const t = max(0, (u - stance) / (1 - stance))
   // Plant closer to the hips on a descent so the front knee stays soft
   // and the rear ankle can push off without folding under the shin.
   const landingZ =
-    mix(13.45, 10.75, run) - (7.6 - 3 * downhill) * downhill - 0.9 * uphill - 2.7 * cross
-  const z = landingZ + length * (ease(t) - u)
+    mix(13.45, 10.65, run) -
+    (7.6 - 3 * downhill) * downhill -
+    (0.1 + 0.8 * run) * uphill -
+    1.4 * cross
+  // Recover the heel quickly after push-off, then send the knee forward.
+  // The correction and its derivative vanish at both ends of the swing.
+  const pull = (run + 0.8 * uphill) * t ** 2 * (1 - t) ** 2 * (0.5 - t)
+  const z = landingZ + length * (ease(t) + 1.7 * pull - u)
   const landing = mix(-0.2, -0.095, run) + 0.15 * uphill - 0.07 * downhill
-  const push = mix(0.55, 0.72, run) + 0.17 * Math.abs(slope) + 0.09 * cross
+  const push =
+    mix(0.55, 0.78, run) +
+    0.17 * Math.abs(slope) +
+    (0.2 - 0.11 * run) * cross +
+    (0.27 - 0.2 * run) * uphill
   const pushAt = 0.48 - max(uphill, cross) * (0.08 + 0.3 * run)
   const pivot =
     landing * (1 - ease(u / (stance * 0.21))) +
@@ -66,7 +82,7 @@ export function step(u, run, { slope, cross, length } = strideProfile(run, 0)) {
   const reach = ease((t - 0.59) / 0.23) * (1 - ease((t - 0.87) / 0.13))
   const up = mix(
     3.55 * arc ** 2 + 0.5 * reach,
-    4.05 * arc * (1 + 0.59 * cos(PI * t)) + (4.3 - 2.7 * uphill) * reach,
+    4.8 * arc * (1 + 0.59 * cos(PI * t)) + (4.3 - 2.7 * uphill) * reach,
     run,
   )
   const clearance = up * (1 - 0.5 * downhill * (1 - reach)) + 1.75 * downhill * reach
@@ -93,7 +109,8 @@ export function footing(
   profile = strideProfile(run, yaw, pos, height),
 ) {
   const gait = step(u, run, profile)
-  const x = s * mix(9.45 + 0.8 * guard, 6.95 - 1.1 * profile.cross, amount)
+  const x =
+    s * mix(9.45 + 0.8 * guard, 6.95 - 1.5 * run - (1.1 - 0.7 * run) * profile.cross, amount)
   let z = mix(s * (2.65 + 3.4 * guard), gait.z, amount)
   const right = cos(yaw),
     forward = sin(yaw)
@@ -139,6 +156,7 @@ export function turnToward(yaw, target, dt, attacking) {
 export function pace(speed, top, dt, remaining, turn) {
   const acceleration = top / 0.14
   const braking = Math.sqrt(2 * acceleration * remaining)
-  const steering = 0.22 + 0.78 * max(0, cos(turn))
+  // A reversal must shed the old momentum before moving the other way.
+  const steering = max(0, cos(turn))
   return min(top * steering, speed + acceleration * dt, braking)
 }

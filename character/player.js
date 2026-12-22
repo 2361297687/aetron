@@ -1,3 +1,4 @@
+import { signedSlope } from '../map/grade.js'
 import { shortKnife, bladeTrail } from './knife.js'
 import { slashPose } from './weapons.js'
 import { expression } from './expression.js'
@@ -55,7 +56,9 @@ function hero(scene, template) {
     const sway = amount * sin(w + 0.12 + 0.51 * run)
     const height = mix(30.78, strideHeight(w, run, profile.slope), amount)
     const sprint = run * amount
-    const twist = cos(w + 0.11 + 0.43 * run)
+    // The torso compresses over the planted foot, then extends in flight.
+    const compression = cos(2 * (w - 0.74)) * sprint
+    const twist = cos(w + 0.11 + 0.62 * run)
     // Wind up, drive the leading shoulder forward and retract the fist.
     const action = fight?.lastWeapon === weapon ? fight : null
     const { load: wind, drive: punch } = punchPose(weapon === 'fist' ? action : null)
@@ -80,9 +83,9 @@ function hero(scene, template) {
     belt.rotation.y += cut * turn * 0.29
     chest.rotation.order = 'YXZ'
     chest.rotation.set(
-      0.035 + 0.043 * amount + 0.138 * sprint + 0.068 * planted,
-      -amount * (0.121 + 0.082 * run) * twist,
-      -0.029 * sway + 0.009 * breath,
+      0.035 + 0.043 * amount + 0.219 * sprint + 0.037 * compression + 0.068 * planted,
+      -amount * (0.121 + 0.128 * run) * twist,
+      -(0.029 + 0.028 * run) * sway + 0.009 * breath,
     )
     chest.rotation.x += 0.115 * punch - 0.06 * wind - 0.18 * flinch
     chest.rotation.y += hand * (0.24 * wind - 0.4 * punch) - 0.13 * planted * (1 - punch)
@@ -91,10 +94,11 @@ function hero(scene, template) {
     chest.rotation.z -= cut * turn * 0.15
     chest.scale.y = 1 + breath * 0.016 * (1 - amount)
     // Keep the jaw close to the neck as the torso leans into a stride.
-    head.position.set(0, 18.8, -0.55 - 0.44 * amount - 1.12 * sprint)
+    head.position.set(0, 18.8, -0.55 - 0.44 * amount + 0.54 * sprint)
     head.rotation.set(
       -0.056 +
-        0.046 * sprint +
+        0.138 * sprint +
+        0.019 * compression +
         0.025 * guard -
         chest.rotation.x +
         0.013 * breath -
@@ -123,15 +127,18 @@ function hero(scene, template) {
     }
     for (const { s, shoulder, elbow, hip, knee, ankle, deform, target } of limbs) {
       const u = (phase + (s > 0 ? 0.5 : 0)) % 1
-      const swing = cos(u * TAU + 0.06 + 0.49 * run)
+      // The opposite arm drives forward with the knee. The forearm
+      // trails the shoulder through the bottom of the swing.
+      const swing = cos(u * TAU + 0.06 + 0.68 * run)
+      const forearm = cos(u * TAU + 0.06 + 0.28 * run)
       shoulder.rotation.order = guard || (knife.visible && s === -1) ? 'YXZ' : 'ZXY'
       shoulder.rotation.set(
-        mix(0.084 + 0.026 * breath, 0.125 + 0.235 * run + (0.45 + 0.36 * run) * swing, amount),
+        mix(0.084 + 0.026 * breath, 0.125 + 0.17 * run + (0.45 + 0.33 * run) * swing, amount),
         0,
-        s * (0.435 + 0.018 * breath - 0.178 * amount),
+        s * (0.435 + 0.018 * breath - 0.178 * amount - 0.084 * sprint),
       )
-      elbow.rotation.x = mix(-0.136, -0.41 - 0.86 * run + (0.13 + 0.18 * run) * swing, amount)
-      elbow.rotation.z = -s * 0.049
+      elbow.rotation.x = mix(-0.136, -0.41 - 0.62 * run + (0.13 + 0.27 * run) * forearm, amount)
+      elbow.rotation.z = -s * (0.049 + 0.2 * sprint * (1 - swing))
       if (guard > 0) {
         // One hand extends along the line of attack, the other protects the jaw.
         const strike = s === hand ? punch : 0
@@ -211,13 +218,21 @@ function hero(scene, template) {
       phase = start
       guard = 0
     },
-    animate(t, moving, distance, run = 0, fight, terrain) {
+    animate(t, moving, distance, run = 0, fight, terrain, rise) {
       const dt = t - lastTime
       lastTime = t
       root.rotation.y = turnToward(root.rotation.y, facing, dt, fight?.windup > 0)
       weight = MathUtils.clamp(weight + dt * (moving && distance > 0 ? 6.5 : -6), 0, 1)
       guard = MathUtils.clamp(guard + dt * (fight?.combat ? 8 : -3.6), 0, 1)
-      const profile = strideProfile(run, root.rotation.y, root.position, terrain)
+      // Use the step actually taken, even while the model is finishing a turn.
+      const slope = distance > 0 && rise !== undefined ? signedSlope(rise, distance) : undefined
+      const profile = strideProfile(
+        run,
+        distance > 0 ? facing : root.rotation.y,
+        root.position,
+        terrain,
+        slope,
+      )
       phase = weight === 0 ? start : (phase + distance / (scale * profile.length)) % 1
       pose(t, ease(weight), phase, run, fight, terrain, ease(guard), profile)
     },

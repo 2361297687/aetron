@@ -1,5 +1,6 @@
 // Ridge coordinates run across the camera (u) and downhill towards it (v).
 import { extent } from './extent.js'
+import { signedSlope } from './grade.js'
 export { toWorld } from './extent.js'
 const { sin, cos, abs, hypot, min, max, SQRT1_2: k } = Math
 export const hillBounds = extent(37.5, -35, 29)
@@ -38,17 +39,12 @@ export function elevation(u, v) {
 }
 export const hillHeight = (x, z) => elevation((x - z) * k, (x + z) * k)
 
-// Sample along the actual path, not the direction the character is still
-// turning towards. The fixed footprint smooths the bottom and crest of a ramp.
+// Only sample the current path segment. Looking behind or beyond the
+// waypoint can pick up the opposite slope at a crest or a turn.
 export function hillPace(x, z, dx, dz) {
-  const radius = 0.32
-  const ahead = hillHeight(x + dx * radius, z + dz * radius)
-  const behind = hillHeight(x - dx * radius, z - dz * radius)
-  const grade = (ahead - behind) / (2 * radius)
-  const slope = ease((abs(grade) - 0.04) / 0.46)
-  // Speed is measured in map units. Camera projection changes with the
-  // viewing angle and must not affect the time taken to cross a pass.
-  return grade > 0 ? 1 - 0.12 * slope : 1 + 0.08 * slope
+  const rise = hillHeight(x + dx, z + dz) - hillHeight(x, z)
+  const slope = signedSlope(rise, hypot(dx, dz))
+  return 1 - (slope > 0 ? 0.12 : 0.08) * slope
 }
 
 // Scenery keeps its original distribution. Leave the newly accessible

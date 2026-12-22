@@ -255,7 +255,9 @@ function travel(dt) {
     speed = 0
     return 0
   }
-  const turn = Math.atan2(dx, dz) - player.root.rotation.y
+  const heading = Math.atan2(dx, dz)
+  player.face(heading)
+  const turn = heading - player.root.rotation.y
   speed = pace(speed, moveSpeed(run), dt, remaining, turn)
   // Spend a flat-ground distance budget across waypoints. Collision and
   // planted feet use the actual horizontal distance covered instead.
@@ -272,9 +274,9 @@ function travel(dt) {
       path.shift()
       continue
     }
-    player.face(Math.atan2(dx, dz))
-    const mid = Math.min(budget, d) / (2 * d)
-    const scale = area.paceScale?.(x + dx * mid, z + dz * mid, dx / d, dz / d) ?? 1
+    if (travelled) player.face(Math.atan2(dx, dz))
+    const fraction = Math.min(budget / d, 1)
+    const scale = area.paceScale?.(x, z, dx * fraction, dz * fraction) ?? 1
     const requested = Math.min(d, budget * scale)
     const allowed = area.hunt?.battle.playerStep(dest, requested) ?? requested
     if (d <= allowed) {
@@ -367,6 +369,7 @@ let run = 0,
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
+  const startY = pos.y
   let travelled = 0
   if (!dialog.open && !equipment.open && !resetDialog.open) {
     run = T.MathUtils.clamp(run + dt * (isRunning() ? 5 : -5), 0, 1)
@@ -375,14 +378,14 @@ function frame(now) {
     if (travelled === null) return
     t += dt
   }
-  render(travelled)
+  render(travelled, pos.y - startY)
   requestAnimationFrame(frame)
 }
-function render(travelled) {
+function render(travelled, rise = 0) {
   area.animate?.(t)
   area.hunt?.animate(t)
   area.portal.update(t)
-  player.animate(t, path.length > 0, travelled, run, area.hunt?.battle, area.height)
+  player.animate(t, path.length > 0, travelled, run, area.hunt?.battle, area.height, rise)
   updateShadow()
   goal.visible = path.length > 0 && !area.hunt?.battle.target
   pointer.position.y = 0.48 + 0.12 * sin(t * 6)
